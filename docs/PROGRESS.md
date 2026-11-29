@@ -41,6 +41,13 @@ Done (cloud session, no ROMs):
 - `./gradlew :core:test`: 13 tests, 0 failures (PixelImage vs java.awt, BLZ exit fix, disk-backed GARC vs in-memory, resources, load errors, sweep, settings round trip).
 - Harness: `run-baseline` now builds the untouched engine from a `baseline-engine` worktree; new `run-core` builds `:core` and compares every case with `baseline.tsv`; `--mascot` hashes the seeded mascot.
 
+Results from Joshua's PC (2026-11-29):
+- `run-core --only none`: 28/28 identical to the baseline (all generations, incl. Gen 6 via M1 and Gen 7 via M2).
+- Mascot: `run-baseline --mascot` reference (`manifests/mascot.tsv`) vs `run-core --mascot`: 28/28 identical pixels and outputs.
+- 3DS at -Xmx512M with M1/M2: all 8 games complete `none` and `max` (peaks ~430–500 MB). `none` identical; **`max` differs on all 8** (output and log; same settings, check value and size), and also at 4.6 GB.
+- **Cause found: identity-hash iteration order in the upstream engine.** `Effectiveness.against` returns a `HashMap<Type, …>`; `Gen4/5/6/7RomHandler.getSensibleHeldItemsFor` iterates it to build the berry list for trainer held items ("sensible items only"), then picks at random. `Type` is an enum, so its hash is the JVM identity hash: the order is stable for one build and setup but changes with the classpath (JAR vs class folders), and Android's runtime generates identity hashes differently. Also: `AbstractRomHandler.createSetsOfMoves` (used by `randomizeMovesLearnt` and `randomizeEggMoves`) sums per-type averages in `HashMap<Type, …>` order (floating-point order, rarely changes a result). Audit of all hash collections keyed by enums or classes without `hashCode()` found no other iterated ones; existing `hashCode()` methods (Pokemon, Trainer, Evolution, EvolutionPair) use numbers/ordinals.
+- Proposed fix (awaiting Joshua): iterate in type order (`Effectiveness.against` → `LinkedHashMap` in the generation's type-list order; `validTypeMoves` maps → `TreeMap`), apply the same patch to the baseline engine in the harness, and re-record the affected baseline cases.
+
 NOT VERIFIED (needs Joshua's PC):
 - `:core` reproduces all 364 baseline cases (`run-core.ps1`).
 - 3DS memory with M1/M2 at a 512 MB heap.
