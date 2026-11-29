@@ -24,8 +24,10 @@ package com.dabomstew.pkrandom.pokemon;
 /*--  You should have received a copy of the GNU General Public License     --*/
 /*--  along with this program. If not, see <http://www.gnu.org/licenses/>.  --*/
 /*----------------------------------------------------------------------------*/
+/*  Modified 2026-11-29 for "UPR ZX for Android (unofficial)": against() returns a LinkedHashMap so iteration order is deterministic (identity-hash fix).  */
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -54,7 +56,10 @@ public enum Effectiveness {
     }
 
     private static Map<Type, Effectiveness> against(Type primaryType, Type secondaryType, Effectiveness[][] effectivenesses, List<Type> allTypes) {
-        Map<Type, Effectiveness> result = new HashMap<>();
+        // Android port (determinism): insertion order (the generation's type list), not HashMap order. Type is an
+        // enum, so HashMap order followed JVM identity hashes, and callers pick randomly from lists built by
+        // iterating this map (trainer held items), so results depended on the JVM, not only on the seed.
+        Map<Type, Effectiveness> result = new LinkedHashMap<>();
         for(Type type : allTypes) {
             Effectiveness effect = effectivenesses[type.ordinal()][primaryType.ordinal()];
             if (secondaryType != null) {

@@ -27,6 +27,7 @@ package com.dabomstew.pkrandom.romhandlers;
 /*--  You should have received a copy of the GNU General Public License     --*/
 /*--  along with this program. If not, see <http://www.gnu.org/licenses/>.  --*/
 /*----------------------------------------------------------------------------*/
+/*  Modified 2026-11-29 for "UPR ZX for Android (unofficial)": validTypeMoves maps are TreeMaps so iteration order is deterministic (identity-hash fix).  */
 
 import java.io.PrintStream;
 import java.util.*;
@@ -3427,8 +3428,10 @@ public abstract class AbstractRomHandler implements RomHandler {
         // Build sets of moves
         List<Move> validMoves = new ArrayList<>();
         List<Move> validDamagingMoves = new ArrayList<>();
-        Map<Type, List<Move>> validTypeMoves = new HashMap<>();
-        Map<Type, List<Move>> validTypeDamagingMoves = new HashMap<>();
+        // Android port (determinism): TreeMap (type order) instead of HashMap, whose order followed JVM identity
+        // hashes; createSetsOfMoves sums per-type averages in this map's order.
+        Map<Type, List<Move>> validTypeMoves = new TreeMap<>();
+        Map<Type, List<Move>> validTypeDamagingMoves = new TreeMap<>();
         createSetsOfMoves(noBroken, validMoves, validDamagingMoves, validTypeMoves, validTypeDamagingMoves);
 
         for (Integer pkmnNum : movesets.keySet()) {
@@ -3607,8 +3610,10 @@ public abstract class AbstractRomHandler implements RomHandler {
         // Build sets of moves
         List<Move> validMoves = new ArrayList<>();
         List<Move> validDamagingMoves = new ArrayList<>();
-        Map<Type, List<Move>> validTypeMoves = new HashMap<>();
-        Map<Type, List<Move>> validTypeDamagingMoves = new HashMap<>();
+        // Android port (determinism): TreeMap (type order) instead of HashMap, whose order followed JVM identity
+        // hashes; createSetsOfMoves sums per-type averages in this map's order.
+        Map<Type, List<Move>> validTypeMoves = new TreeMap<>();
+        Map<Type, List<Move>> validTypeDamagingMoves = new TreeMap<>();
         createSetsOfMoves(noBroken, validMoves, validDamagingMoves, validTypeMoves, validTypeDamagingMoves);
 
         for (Integer pkmnNum : movesets.keySet()) {
