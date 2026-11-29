@@ -12,7 +12,8 @@ $env:JAVA_HOME = $Jdk
 & (Join-Path $Repo "gradlew.bat") ":core:jar" "--console=plain" "-q"
 if ($LASTEXITCODE -ne 0) { throw "Gradle build of :core failed" }
 $CoreJar = Join-Path $Repo "core\build\libs\core.jar"
-$Rev = (git rev-parse HEAD).Trim()
+# Label results by the engine and facade source trees, so commits that only touch docs keep --merge working.
+$Rev = "src-" + (git rev-parse --short HEAD:src).Trim() + "-core-" + (git rev-parse --short HEAD:core).Trim()
 $dirty = git status --porcelain -- src core
 if ($dirty) { $Rev = "$Rev+uncommitted" }
 

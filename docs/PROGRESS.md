@@ -46,7 +46,7 @@ Results from Joshua's PC (2026-11-29):
 - Mascot: `run-baseline --mascot` reference (`manifests/mascot.tsv`) vs `run-core --mascot`: 28/28 identical pixels and outputs.
 - 3DS at -Xmx512M with M1/M2: all 8 games complete `none` and `max` (peaks ~430–500 MB). `none` identical; **`max` differs on all 8** (output and log; same settings, check value and size), and also at 4.6 GB.
 - **Cause found: identity-hash iteration order in the upstream engine.** `Effectiveness.against` returns a `HashMap<Type, …>`; `Gen4/5/6/7RomHandler.getSensibleHeldItemsFor` iterates it to build the berry list for trainer held items ("sensible items only"), then picks at random. `Type` is an enum, so its hash is the JVM identity hash: the order is stable for one build and setup but changes with the classpath (JAR vs class folders), and Android's runtime generates identity hashes differently. Also: `AbstractRomHandler.createSetsOfMoves` (used by `randomizeMovesLearnt` and `randomizeEggMoves`) sums per-type averages in `HashMap<Type, …>` order (floating-point order, rarely changes a result). Audit of all hash collections keyed by enums or classes without `hashCode()` found no other iterated ones; existing `hashCode()` methods (Pokemon, Trainer, Evolution, EvolutionPair) use numbers/ordinals.
-- Proposed fix (awaiting Joshua): iterate in type order (`Effectiveness.against` → `LinkedHashMap` in the generation's type-list order; `validTypeMoves` maps → `TreeMap`), apply the same patch to the baseline engine in the harness, and re-record the affected baseline cases.
+- **Fix approved and made (2026-11-29, commit 97dfe15, ENGINE_CHANGES change 6):** iterate in type order (`Effectiveness.against` → `LinkedHashMap` in the generation's type-list order; `validTypeMoves` maps → `TreeMap`), apply the same patch to the baseline engine in the harness, and re-record the baseline. Joshua also agreed: app work for 3DS waits for Phase 7 (engine 3DS support stays); the full comparison is split into Gen 1–5 and Gen 6–7. The old baseline is archived in `tools/golden/manifests/archive/`.
 
 NOT VERIFIED (needs Joshua's PC):
 - `:core` reproduces all 364 baseline cases (`run-core.ps1`).
@@ -140,4 +140,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Joshua runs on his PC: `run-core.ps1 --only none` (smoke), 3DS at 512 MB, mascot reference and comparison, then the full `run-core.ps1` (several hours), and pushes the manifests. Phase 2 exit: no `java.awt`/`javax.swing` (done), resource tests pass (done), `:core` matches the baseline (pending).
+Joshua on his PC: re-record the reference with `run-baseline.ps1` (Gen 1–5, then Gen 6–7 with `--merge`), then `run-core.ps1` for the same splits, push `baseline.tsv` and `core.tsv`. Phase 2 exit: `:core` identical to the reference for all 364 cases (plus mascot check, already 28/28).

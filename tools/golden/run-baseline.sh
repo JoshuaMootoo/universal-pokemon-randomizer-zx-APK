@@ -7,12 +7,23 @@ LABEL="${GOLDEN_LABEL:-baseline}"
 MANIFEST="${GOLDEN_MANIFEST:-$REPO/tools/golden/manifests/$LABEL.tsv}"
 BASE="$WORK/baseline-src"
 
-# 1. Untouched engine source from the tag, in a git worktree (src/ itself has Android changes).
+# 1. Engine source from the tag, in a git worktree (src/ itself has Android changes), reset to the tag
+#    every run, then the approved determinism fixes from BASELINE_OVERLAY placed over it.
 mkdir -p "$WORK"
 [ -e "$BASE/.git" ] || git worktree add -q --detach "$BASE" baseline-engine
+git -C "$BASE" checkout -q --detach baseline-engine
+git -C "$BASE" reset -q --hard
+git -C "$BASE" clean -fdq
 if [ "$(git -C "$BASE" rev-parse HEAD)" != "$PINNED" ] || [ -n "$(git -C "$BASE" status --porcelain)" ]; then
   echo "ERROR: $BASE is not a clean checkout of baseline-engine. Delete it, run 'git worktree prune', retry." >&2; exit 1
 fi
+OVERLAY=""
+while read -r commit path; do
+  case "$commit" in ''|'#'*) continue;; esac
+  git -C "$BASE" checkout -q "$commit" -- "$path"
+  OVERLAY="${commit:0:7}"
+done < tools/golden/BASELINE_OVERLAY
+REV="$PINNED${OVERLAY:++overlay-$OVERLAY}"
 SRC="$BASE/src"
 
 # 2. Compile: shim (sets ROOT_PATH = $WORK/root/), then engine minus GUI/launcher, plus the harness. UTF-8 is required.
@@ -32,5 +43,5 @@ fi
 # 3. Run.
 java -Djava.awt.headless=true -cp "$CP" uprzx.golden.GoldenRunner \
   --roms "$REPO/testroms" --work "$WORK" --profiles tools/golden/profiles.tsv \
-  --manifest "$MANIFEST" --label "$LABEL" --engine-rev "$PINNED" \
+  --manifest "$MANIFEST" --label "$LABEL" --engine-rev "$REV" \
   --exclude-file tools/golden/exclude.txt "$@"

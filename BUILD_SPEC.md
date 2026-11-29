@@ -10,6 +10,8 @@ Turn this repository (a fork of `Ajarmar/universal-pokemon-randomizer-zx`, v4.6.
 
 **Definition of correct:** for the same input ROM, settings, custom names and seed, the Android app produces output that is **byte-identical** to the unmodified desktop engine.
 
+*(Amended 2026-11-29, approved by Joshua.)* The upstream engine is not fully deterministic: in two places it iterates a `HashMap` keyed by the `Type` enum, whose order follows JVM identity hashes (trainer held items with "sensible items only", and moveset type averages). Its output there depends on how the JVM was started, not only on the seed, and Android's runtime would always differ. Both places are fixed to iterate in type order (`docs/ENGINE_CHANGES.md`, change 6). **The reference is therefore "upstream v4.6.1 plus the approved determinism fixes"** (`tools/golden/BASELINE_OVERLAY`), and correct means byte-identical to that. Settings strings and `.rnqs` files stay interchangeable with desktop; for a given seed, trainer berries can differ from a desktop run, as they already can between two desktop setups.
+
 ## 1. How to work
 
 The owner, Joshua, is vibe coding this: you write all the code. He knows C# and Unity and is learning ASP.NET Core. Do not assume he knows Java, Kotlin, Gradle or Android. When you need him to do something, give exact steps, and use C# comparisons where they help.

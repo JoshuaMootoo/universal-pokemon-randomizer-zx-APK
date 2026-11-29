@@ -1,7 +1,7 @@
 # Golden-master harness (BUILD_SPEC 7.1)
 
 Two entry points:
-- `run-baseline.ps1` / `.sh`: the **untouched** engine, built from tag `baseline-engine` in a git worktree (`testroms/golden-work/baseline-src`), writes `manifests/baseline.tsv`.
+- `run-baseline.ps1` / `.sh`: the **reference** engine: tag `baseline-engine` in a git worktree (`testroms/golden-work/baseline-src`, reset every run) plus the approved determinism fixes listed in `BASELINE_OVERLAY`; writes `manifests/baseline.tsv`. The baseline made from the unpatched tag (2026-11-28) is kept in `manifests/archive/`.
 - `run-core.ps1` / `.sh`: the **`:core`** library built by Gradle, writes `manifests/core.tsv` and compares every case with `baseline.tsv` (`--compare-to`), failing on any difference.
 
 Both accept the same runner options. `--mascot` also hashes the mascot image (seeded with the case seed) as the GUI draws it after loading; compare mascots with a reference made by `run-baseline --mascot`.

@@ -161,6 +161,11 @@ public final class GoldenRunner {
                 + ", differ in same process: " + sp);
         System.out.println("Manifest: " + manifest.toAbsolutePath());
         for (String nv : notVerified) System.out.println("NOT VERIFIED (excluded): " + nv);
+        if (opt.containsKey("compare-to") && !Files.exists(Paths.get(opt.get("compare-to")))) {
+            System.out.println("RESULT: NOTHING COMPARED: reference " + opt.get("compare-to")
+                    + " does not exist (record it with run-baseline first)");
+            System.exit(2);
+        }
         if (opt.containsKey("compare-to")) {
             int[] c = compareTo(Paths.get(opt.get("compare-to")), rows);
             System.out.println("Compared with " + opt.get("compare-to") + ": " + c[0] + " identical, " + c[1]

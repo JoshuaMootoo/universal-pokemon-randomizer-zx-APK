@@ -10,7 +10,8 @@ mkdir -p "$WORK"
 ./gradlew :core:jar --console=plain -q 2>&1 | grep -v '^Note:\|^Picked up' || true
 CORE_JAR="$REPO/core/build/libs/core.jar"
 [ -f "$CORE_JAR" ] || { echo "ERROR: Gradle build of :core failed" >&2; exit 1; }
-REV="$(git rev-parse HEAD)"
+# Label results by the engine and facade source trees, so commits that only touch docs keep --merge working.
+REV="src-$(git rev-parse --short HEAD:src)-core-$(git rev-parse --short HEAD:core)"
 [ -z "$(git status --porcelain -- src core)" ] || REV="$REV+uncommitted"
 
 # 2. Compile the harness against core.jar.

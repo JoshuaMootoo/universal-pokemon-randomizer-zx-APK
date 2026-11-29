@@ -8,16 +8,30 @@ $Label = "baseline"
 $Manifest = Join-Path $Repo "tools\golden\manifests\$Label.tsv"
 $Base = Join-Path $Work "baseline-src"
 
-# 1. Untouched engine source from the tag.
+# 1. Engine source from the tag, reset every run, then the approved determinism fixes from BASELINE_OVERLAY.
 New-Item -ItemType Directory -Force $Work | Out-Null
 $ErrorActionPreference = "Continue"
 if (-not (Test-Path (Join-Path $Base ".git"))) { git worktree add --detach $Base baseline-engine *> $null }
+if (Test-Path (Join-Path $Base ".git")) {
+    git -C $Base checkout -q --detach baseline-engine *> $null
+    git -C $Base reset -q --hard *> $null
+    git -C $Base clean -fdq *> $null
+}
 $ErrorActionPreference = "Stop"
 if (-not (Test-Path (Join-Path $Base ".git"))) { throw "Could not create the baseline worktree in $Base" }
 $head = (git -C $Base rev-parse HEAD).Trim()
 $dirty = git -C $Base status --porcelain
 if ($head -ne $Pinned -or $dirty) { throw "$Base is not a clean checkout of baseline-engine ($Pinned). Delete that folder, run 'git worktree prune', and try again." }
+$overlay = ""
+foreach ($line in Get-Content (Join-Path $Repo "tools\golden\BASELINE_OVERLAY")) {
+    if ($line.Trim() -eq "" -or $line.StartsWith("#")) { continue }
+    $parts = $line.Trim() -split "\s+", 2
+    git -C $Base checkout -q $parts[0] -- $parts[1]
+    if ($LASTEXITCODE -ne 0) { throw "Could not apply overlay $line" }
+    $overlay = $parts[0].Substring(0, 7)
+}
 $Rev = $Pinned
+if ($overlay) { $Rev = "$Pinned+overlay-$overlay" }
 $Src = Join-Path $Base "src"
 
 # 2. Compile: shim (sets ROOT_PATH = $Work\root\), then engine minus GUI/launcher, plus the harness. UTF-8 is required.
