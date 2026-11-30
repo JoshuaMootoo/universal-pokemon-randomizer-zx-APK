@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 3 — Android feasibility spike (first phone runs passed; waiting for the run-core re-run and the go/no-go)
+**Current phase:** 3 — Android feasibility spike (all measurements done; waiting for Joshua's go/no-go decision before Phase 4)
 **Last updated:** 2026-11-30
 **Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -42,12 +42,13 @@ Done (cloud session, no device):
 - **Android API check:** `tools/check-android-api.py` (verified with a probe: flags `String.repeat`, `List.of`, `readAllBytes` on API 26). It found `ByteBuffer.flip/position/rewind` returning `ByteBuffer` in `core.jar` (Java 17 linkage), which no Android API level declares. Fix: `:core` main compiles with `--release 8`; now `OK, nothing missing` against android-26 (422 members, 88 classes). **This changes `core.jar` bytecode, so the Phase 2 golden comparison must be re-run on this build.**
 - Cloud build note: Maven Central via the proxy returned spurious 404s; a session-only Gradle init script uses Google's Maven Central mirror.
 
-NOT VERIFIED (as of the build): everything on the phone; `run-core` on the Java 8 build; the `.ps1` device scripts.
+NOT VERIFIED (as of the build, kept for history; see the results below): everything on the phone; `run-core` on the Java 8 build; the `.ps1` device scripts.
 
 **Device results (Joshua's Galaxy Z Fold8 Ultra, Android 17, 512 MB heap, 2026-11-30):**
 - Script fixes needed first: `push-testroms.ps1` matched nothing (`$args` inside `Where-Object` is the block's own, empty list); `run-device-golden.ps1` failed on a skipped test; `adb shell mkdir` made `testroms/` and `golden/` owned by `shell` (mode 2770), so the app saw them empty. Fixed with `chmod 777` after `mkdir`.
 - `GoldenDeviceTest`, profiles none/typical/max: **36/36 identical to the desktop reference** (Red, Crystal, Emerald, FireRed, Diamond, HeartGold, Black 2, X, Ultra Sun). Peak Java heap (sampled `totalMemory - freeMemory`, includes uncollected garbage): Gen 1-5 <= 127 MB, X <= 183 MB, **Ultra Sun 508-511 MB**. Slowest: Black 2 max 15 s, X 40-144 s, Ultra Sun 44-106 s. Temp disk: DS <= 18 MB, X 36 MB, Ultra Sun ~1.2 GB.
 - PC check of Gen 7 at `-Xmx384M` with `:core` (`manifests/core-mem-384.tsv`, none + max): Sun and Moon OK and identical (peak ~375 MB); **Ultra Sun and Ultra Moon OutOfMemoryError after ~7 s while loading**, with the sampled heap at 35 MB, i.e. one large allocation. So US/UM need between 384 and 512 MB: they pass on this phone with a thin margin. Phase 7 must find and split that allocation. Possibly invalid: this check may have run alongside the overnight `run-core` in the same work folder.
+- **`run-core` re-run on the Java 8 build (2026-11-30, Joshua's PC, Windows 11, Temurin 21.0.7, started 20:11, finished 23:31, after the 384 MB check had ended): 364/364 identical to `baseline.tsv`** (358 OK, 6 N/A; all deterministic and same-process stable; engine `src-3f0a503-core-c79a6d6`). The run was started in Joshua's own window, so the console RESULT line was not captured; the figures come from comparing the finished `manifests/core.tsv` with `baseline.tsv` using the runner's compared fields.
 - Not run on the phone yet: Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Moon; Gen 1-5 games other than the 7 above.
 
 ## Phase 2 — status (2026-11-28)
@@ -167,4 +168,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Joshua: install SDK Platform API 37.1 (and 37), `git pull`, re-run `run-core.ps1` (Java 8 build), check phone storage, run `run-device-golden.ps1` once with no ROMs (expect SKIPPED), push Gen 1–5 test ROMs, run the device test with none,typical,max, paste results; then 3DS one at a time.
+Joshua: go/no-go for Phase 3 (Claude recommends go: Phase 4 covers Gen 1 to 5 only; Ultra Sun and Ultra Moon need a memory fix in Phase 7). After a go, start Phase 4.
