@@ -82,3 +82,7 @@ captures/
 *.apk
 *.aab
 *.idsig
+
+# Python bytecode caches
+__pycache__/
+*.pyc
