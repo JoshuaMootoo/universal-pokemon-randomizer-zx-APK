@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 2 — `:core`: **complete** (2026-11-30), waiting for Joshua's approval to start Phase 3
+**Current phase:** 3 — Android feasibility spike (app and device test built; waiting for runs on Joshua's phone)
 **Last updated:** 2026-11-25
 **Branch:** `claude/wizardly-wozniak-5zrlnc` (one branch for all phases)
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -30,6 +30,19 @@
 | Emulator | 36.4.10, AVD `Pixel_9a`; system images up to API 36 | API 37 and API 26 images needed later (Phase 3/7.2) |
 
 ## Phase 0 — cloud session results
+
+## Phase 3 — status (2026-11-30)
+Joshua approved Phase 3 (2026-11-30).
+
+Done (cloud session, no device):
+- `:app`: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21 (Compose plugin), Compose BOM 2026.11.01, compileSdk 37.1 (Compose 1.13 requires it), minSdk 26, targetSdk 37, `largeHeap`, no `INTERNET` (aapt: only AndroidX's internal DYNAMIC_RECEIVER permission), backups off, R8 off. Debug APK 13.7 MB; contains all 22 config files, 68 patches and `newgui/Bundle.properties` at their package paths.
+- Spike screen (`MainActivity`): pick ROM (SAF, streamed into `noBackupFilesDir/work`, free-space check 4x), optional `.rnqs`, seed; randomize on one engine thread; shows ROM info, mascot, output/log SHA-256, check value, time, peak Java heap, PSS, native heap, temp disk; deletes the output.
+- `GoldenDeviceTest`: runs reference cases through the facade on the phone (GUI mask for max profiles), compares settings/check value/output/log with `baseline.tsv`, writes `files/results/device-results.tsv`; skipped when no ROMs.
+- Device scripts `tools/device/*.ps1` (install via Gradle, push ROMs/reference with adb, run with `am instrument`, pull results).
+- **Android API check:** `tools/check-android-api.py` (verified with a probe: flags `String.repeat`, `List.of`, `readAllBytes` on API 26). It found `ByteBuffer.flip/position/rewind` returning `ByteBuffer` in `core.jar` (Java 17 linkage), which no Android API level declares. Fix: `:core` main compiles with `--release 8`; now `OK, nothing missing` against android-26 (422 members, 88 classes). **This changes `core.jar` bytecode, so the Phase 2 golden comparison must be re-run on this build.**
+- Cloud build note: Maven Central via the proxy returned spurious 404s; a session-only Gradle init script uses Google's Maven Central mirror.
+
+NOT VERIFIED: everything on the phone; `run-core` on the Java 8 build; the `.ps1` device scripts (never run).
 
 ## Phase 2 — status (2026-11-28)
 Joshua approved Phase 2 with memory changes M1 and M2 (2026-11-28).
@@ -148,4 +161,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Joshua approves Phase 3 (Android feasibility spike on his Galaxy Z Fold8 Ultra). Before it: in Android Studio's SDK Manager install the Android API 37 platform, Build-Tools 37.0.0, latest Platform-Tools and Command-line Tools.
+Joshua: install SDK Platform API 37.1 (and 37), `git pull`, re-run `run-core.ps1` (Java 8 build), check phone storage, run `run-device-golden.ps1` once with no ROMs (expect SKIPPED), push Gen 1–5 test ROMs, run the device test with none,typical,max, paste results; then 3DS one at a time.

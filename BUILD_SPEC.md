@@ -68,6 +68,7 @@ docs/
 
 - `:core` points its Java source set at `../src`, excluding `com/dabomstew/pkrandom/newgui/**/*.java` and `launcher/**`. Its resources also come from `../src`, excluding `**/*.java`, `**/*.form` and `launcher/**`. Confirm the built JAR contains `config/`, `patches/` and `newgui/Bundle.properties` at their original package paths. Leaving the source in place makes upstream diffs easy.
 - *(Added 2026-11-25, Phase 1.)* **Compile with UTF-8 source encoding.** Several engine files contain non-ASCII string literals that are written into ROM text (for example `Pokémon` and `you’re` in `Gen3RomHandler`/`Gen4RomHandler`, `’` and `…` in `RomFunctions`). Any other encoding changes the output ROM.
+- *(Corrected 2026-11-30, Phase 3.)* `:core`'s main code compiles with `--release 8` (Java 8 API linkage), not 17: compiled against Java 9+, calls such as `ByteBuffer.flip()` link to covariant methods returning `ByteBuffer` that no Android API level declares, which fails with `NoSuchMethodError`. `tools/check-android-api.py` checks `core.jar` against the `minSdk` `android.jar`. Tests still compile with 17.
 - `:core` targets Java 17 bytecode and holds a small Kotlin or Java facade, the only API `:app` should call: `inspect`, `load`, `applyGameUpdate`, `validateSettings`, `randomize(settings, seed, output, progress)`, `close`.
 - `:app` uses MVVM: Compose screens, ViewModels, `StateFlow`, coroutines. Add dependencies only when needed.
 - Application ID: `com.joshuamootoo.uprzx`. App name: "UPR ZX for Android (unofficial)". *(Confirmed by Joshua 2026-11-25.)*

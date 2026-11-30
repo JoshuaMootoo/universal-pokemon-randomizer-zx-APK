@@ -20,7 +20,18 @@ sourceSets {
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"           // required: engine string literals with non-ASCII text end up in ROMs
-    options.release.set(17)
+}
+
+tasks.named<JavaCompile>("compileJava") {
+    // Java 8 API linkage for Android: compiled against Java 9+, calls like ByteBuffer.flip() link to methods
+    // that return ByteBuffer, which no Android API level declares (NoSuchMethodError on older phones).
+    // tools/check-android-api.py checks core.jar against android-26 (BUILD_SPEC 7.2).
+    options.release.set(8)
+    options.compilerArgs.add("-Xlint:-options") // no "source value 8 is obsolete" warnings
+}
+
+tasks.named<JavaCompile>("compileTestJava") {
+    options.release.set(17) // JUnit 6 needs Java 17
 }
 
 dependencies {

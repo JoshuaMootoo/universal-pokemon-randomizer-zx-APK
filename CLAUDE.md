@@ -41,4 +41,7 @@ Exit 0 = pass, 1 = mismatch, 2 = nothing verified (no ROMs). Compile the engine 
 
 Gradle (Phase 2+): `./gradlew :core:test` (unit tests, no ROMs), `./gradlew :core:jar`. Windows: `gradlew.bat`.
 Golden master against `:core`: `tools/golden/run-core.sh` / `run-core.ps1` (compares with `baseline.tsv`, exit 1 on any difference).
+Android (Phase 3+): `./gradlew :app:assembleDebug :app:assembleDebugAndroidTest`. API check: `python3 tools/check-android-api.py core/build/libs/core.jar <sdk>/platforms/android-26/android.jar` (must print `OK, nothing missing`).
+On-device golden test (Joshua's PC, phone on USB): `tools\device\push-testroms.ps1 "<ROM name part>"`, then `tools\device\run-device-golden.ps1 [-Profiles none,typical,max] [-Rom <name part>]`. Never use `connectedAndroidTest` for it: that uninstalls the app and deletes the pushed ROMs.
+Cloud sessions: Maven Central through the proxy gives spurious 404s; `~/.gradle/init.d/central-mirror.gradle.kts` (not in the repo) puts Google's Maven Central mirror first.
 **Preserve line endings when editing engine files**: some are CRLF, some LF. Never rewrite a whole file through a tool that normalises them.
