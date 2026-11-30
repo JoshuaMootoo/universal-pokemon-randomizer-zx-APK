@@ -1,8 +1,8 @@
 # Progress
 
-**Current phase:** 3 — Android feasibility spike (app and device test built; waiting for runs on Joshua's phone)
-**Last updated:** 2026-11-25
-**Branch:** `claude/wizardly-wozniak-5zrlnc` (one branch for all phases)
+**Current phase:** 3 — Android feasibility spike (first phone runs passed; waiting for the run-core re-run and the go/no-go)
+**Last updated:** 2026-11-30
+**Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
 
 ## Phase 0 — finished on Joshua's PC (2026-11-25)
@@ -42,7 +42,13 @@ Done (cloud session, no device):
 - **Android API check:** `tools/check-android-api.py` (verified with a probe: flags `String.repeat`, `List.of`, `readAllBytes` on API 26). It found `ByteBuffer.flip/position/rewind` returning `ByteBuffer` in `core.jar` (Java 17 linkage), which no Android API level declares. Fix: `:core` main compiles with `--release 8`; now `OK, nothing missing` against android-26 (422 members, 88 classes). **This changes `core.jar` bytecode, so the Phase 2 golden comparison must be re-run on this build.**
 - Cloud build note: Maven Central via the proxy returned spurious 404s; a session-only Gradle init script uses Google's Maven Central mirror.
 
-NOT VERIFIED: everything on the phone; `run-core` on the Java 8 build; the `.ps1` device scripts (never run).
+NOT VERIFIED (as of the build): everything on the phone; `run-core` on the Java 8 build; the `.ps1` device scripts.
+
+**Device results (Joshua's Galaxy Z Fold8 Ultra, Android 17, 512 MB heap, 2026-11-30):**
+- Script fixes needed first: `push-testroms.ps1` matched nothing (`$args` inside `Where-Object` is the block's own, empty list); `run-device-golden.ps1` failed on a skipped test; `adb shell mkdir` made `testroms/` and `golden/` owned by `shell` (mode 2770), so the app saw them empty. Fixed with `chmod 777` after `mkdir`.
+- `GoldenDeviceTest`, profiles none/typical/max: **36/36 identical to the desktop reference** (Red, Crystal, Emerald, FireRed, Diamond, HeartGold, Black 2, X, Ultra Sun). Peak Java heap (sampled `totalMemory - freeMemory`, includes uncollected garbage): Gen 1-5 <= 127 MB, X <= 183 MB, **Ultra Sun 508-511 MB**. Slowest: Black 2 max 15 s, X 40-144 s, Ultra Sun 44-106 s. Temp disk: DS <= 18 MB, X 36 MB, Ultra Sun ~1.2 GB.
+- PC check of Gen 7 at `-Xmx384M` with `:core` (`manifests/core-mem-384.tsv`, none + max): Sun and Moon OK and identical (peak ~375 MB); **Ultra Sun and Ultra Moon OutOfMemoryError after ~7 s while loading**, with the sampled heap at 35 MB, i.e. one large allocation. So US/UM need between 384 and 512 MB: they pass on this phone with a thin margin. Phase 7 must find and split that allocation. Possibly invalid: this check may have run alongside the overnight `run-core` in the same work folder.
+- Not run on the phone yet: Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Moon; Gen 1-5 games other than the 7 above.
 
 ## Phase 2 — status (2026-11-28)
 Joshua approved Phase 2 with memory changes M1 and M2 (2026-11-28).

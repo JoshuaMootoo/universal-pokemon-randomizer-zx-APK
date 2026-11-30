@@ -10,6 +10,8 @@ if ($LASTEXITCODE -ne 0) { throw "Build or install failed" }
 
 # 2. The reference and the profiles, fresh every run.
 & $Adb shell mkdir -p "$DeviceDir/golden"
+# adb creates the folder as the "shell" user (drwxrws---), which the app cannot list; open it up.
+& $Adb shell chmod 777 "$DeviceDir/golden"
 & $Adb push (Join-Path $Repo "tools\golden\profiles.tsv") "$DeviceDir/golden/profiles.tsv" | Out-Null
 & $Adb push (Join-Path $Repo "tools\golden\manifests\baseline.tsv") "$DeviceDir/golden/baseline.tsv" | Out-Null
 
@@ -24,6 +26,14 @@ $out | Select-String "INSTRUMENTATION_STATUS: stack=|AssumptionViolated|OK \(|FA
 # 4. Results.
 $local = Join-Path $Repo "testroms\golden-work\device"
 New-Item -ItemType Directory -Force $local | Out-Null
-& $Adb pull "$DeviceDir/results/device-results.tsv" (Join-Path $local "device-results.tsv") | Out-Null
+$resultsFile = Join-Path $local "device-results.tsv"
+Remove-Item -ErrorAction SilentlyContinue $resultsFile
+$ErrorActionPreference = "Continue"
+& $Adb pull "$DeviceDir/results/device-results.tsv" $resultsFile 2>&1 | Out-Null
+$ErrorActionPreference = "Stop"
+if (-not (Test-Path $resultsFile)) {
+    Write-Host "No results file on the phone: the test was skipped or stopped before any case ran (see the lines above)."
+    exit 2
+}
 $rows = Import-Csv -Delimiter "`t" (Join-Path $local "device-results.tsv")
 $rows | Select-Object -Last 30 | Format-Table rom, profile, seed, status, match, seconds, peakJavaHeapMB, peakPssMB, peakTempMB, outputMB -AutoSize | Out-String -Width 250
