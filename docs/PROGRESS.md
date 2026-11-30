@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 2 — `:core` (code done 2026-11-28; waiting for Joshua's golden and memory runs on his PC)
+**Current phase:** 2 — `:core`: **complete** (2026-11-30), waiting for Joshua's approval to start Phase 3
 **Last updated:** 2026-11-25
 **Branch:** `claude/wizardly-wozniak-5zrlnc` (one branch for all phases)
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -48,7 +48,15 @@ Results from Joshua's PC (2026-11-29):
 - **Cause found: identity-hash iteration order in the upstream engine.** `Effectiveness.against` returns a `HashMap<Type, …>`; `Gen4/5/6/7RomHandler.getSensibleHeldItemsFor` iterates it to build the berry list for trainer held items ("sensible items only"), then picks at random. `Type` is an enum, so its hash is the JVM identity hash: the order is stable for one build and setup but changes with the classpath (JAR vs class folders), and Android's runtime generates identity hashes differently. Also: `AbstractRomHandler.createSetsOfMoves` (used by `randomizeMovesLearnt` and `randomizeEggMoves`) sums per-type averages in `HashMap<Type, …>` order (floating-point order, rarely changes a result). Audit of all hash collections keyed by enums or classes without `hashCode()` found no other iterated ones; existing `hashCode()` methods (Pokemon, Trainer, Evolution, EvolutionPair) use numbers/ordinals.
 - **Fix approved and made (2026-11-29, commit 97dfe15, ENGINE_CHANGES change 6):** iterate in type order (`Effectiveness.against` → `LinkedHashMap` in the generation's type-list order; `validTypeMoves` maps → `TreeMap`), apply the same patch to the baseline engine in the harness, and re-record the baseline. Joshua also agreed: app work for 3DS waits for Phase 7 (engine 3DS support stays); the full comparison is split into Gen 1–5 and Gen 6–7. The old baseline is archived in `tools/golden/manifests/archive/`.
 
-NOT VERIFIED (needs Joshua's PC):
+**Phase 2 exit (2026-11-30, Joshua's PC, Temurin 21.0.7):** reference = upstream + determinism overlay (`manifests/baseline.tsv`, 364 cases: 358 OK, 6 N/A, all deterministic and same-process stable); `:core` (`manifests/core.tsv`): **364/364 identical**. The fix changed exactly 34 reference cases (`max`/`max-everylevel` on all 17 DS and 3DS games). Mascot 28/28 identical. 3DS peak heap with `:core` at 4.6 GB (sampled): ≤ 1014 MB; at -Xmx512M all 3DS games completed `none` and `max` (before the determinism fix).
+
+Remaining NOT VERIFIED after Phase 2 (older list below kept for history):
+- 3DS `max` at 512 MB after the determinism fix (only `none`/`max` before it; the fix changes item order, not memory).
+- The facade (`uprzx.core.Engine`/`LoadedRom`) end to end: exercised in Phase 3.
+- Output when the engine's text resources have LF line endings (cloud/CI checkout) instead of CRLF (Joshua's checkout): Phase 3 builds the APK on Joshua's PC first; check before any CI build is trusted.
+- 3DS LayeredFS output and game updates (Phase 7).
+
+NOT VERIFIED (needs Joshua's PC) — as of 2026-11-28:
 - `:core` reproduces all 364 baseline cases (`run-core.ps1`).
 - 3DS memory with M1/M2 at a 512 MB heap.
 - Mascot pixels equal to desktop (`--mascot` runs).
@@ -140,4 +148,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Joshua on his PC: re-record the reference with `run-baseline.ps1` (Gen 1–5, then Gen 6–7 with `--merge`), then `run-core.ps1` for the same splits, push `baseline.tsv` and `core.tsv`. Phase 2 exit: `:core` identical to the reference for all 364 cases (plus mascot check, already 28/28).
+Joshua approves Phase 3 (Android feasibility spike on his Galaxy Z Fold8 Ultra). Before it: in Android Studio's SDK Manager install the Android API 37 platform, Build-Tools 37.0.0, latest Platform-Tools and Command-line Tools.
