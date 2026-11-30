@@ -10,6 +10,8 @@ if ($LASTEXITCODE -ne 0) { throw "Build or install failed" }
 
 # 2. The reference and the profiles, fresh every run.
 & $Adb shell mkdir -p "$DeviceDir/golden"
+# adb creates the folder as the "shell" user (drwxrws---), which the app cannot list; open it up.
+& $Adb shell chmod 777 "$DeviceDir/golden"
 & $Adb push (Join-Path $Repo "tools\golden\profiles.tsv") "$DeviceDir/golden/profiles.tsv" | Out-Null
 & $Adb push (Join-Path $Repo "tools\golden\manifests\baseline.tsv") "$DeviceDir/golden/baseline.tsv" | Out-Null
 
