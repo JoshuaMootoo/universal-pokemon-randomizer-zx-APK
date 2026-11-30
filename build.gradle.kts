@@ -1,1 +1,5 @@
-// Root build file. Module settings live in each module's build.gradle.kts.
+// Root build file. Plugin versions come from gradle/libs.versions.toml; module settings live in each module.
+plugins {
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.kotlin.compose) apply false
+}

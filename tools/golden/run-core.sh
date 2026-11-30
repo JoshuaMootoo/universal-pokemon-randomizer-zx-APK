@@ -16,7 +16,7 @@ REV="src-$(git rev-parse --short HEAD:src)-core-$(git rev-parse --short HEAD:cor
 
 # 2. Compile the harness against core.jar.
 rm -rf "$WORK/harness-classes"; mkdir -p "$WORK/harness-classes"
-find tools/golden/java -name '*.java' > "$WORK/sources.txt"
+find tools/golden/java tools/golden/shared -name '*.java' > "$WORK/sources.txt"
 javac -encoding UTF-8 --release 17 -nowarn -Xlint:none -cp "$CORE_JAR" -d "$WORK/harness-classes" @"$WORK/sources.txt" 2>&1 | grep -v '^Note:' || true
 CP="$CORE_JAR:$WORK/harness-classes"
 

@@ -22,7 +22,7 @@ $Classes = Join-Path $Work "harness-classes"
 if (Test-Path $Classes) { Remove-Item -Recurse -Force $Classes }
 New-Item -ItemType Directory -Force $Classes | Out-Null
 $list = Join-Path $Work "sources.txt"
-Write-SourceList (Get-ChildItem -Recurse -Filter *.java tools\golden\java) $list
+Write-SourceList (Get-ChildItem -Recurse -Filter *.java tools\golden\java, tools\golden\shared) $list
 & $Javac -encoding UTF-8 --release 17 -nowarn -Xlint:none -cp $CoreJar -d $Classes "@$list"
 if ($LASTEXITCODE -ne 0) { throw "Harness compile failed" }
 $CP = $CoreJar + ";" + $Classes

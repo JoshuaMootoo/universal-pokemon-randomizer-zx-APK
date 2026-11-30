@@ -31,7 +31,7 @@ rm -rf "$WORK/root" "$WORK/classes"
 mkdir -p "$WORK/root/shim" "$WORK/classes"
 javac -encoding UTF-8 --release 17 -nowarn -d "$WORK/root/shim" tools/golden/shim/com/dabomstew/pkrandom/newgui/NewRandomizerGUI.java
 find "$SRC" -name '*.java' -not -path '*/src/com/dabomstew/pkrandom/newgui/*' -not -path '*/src/launcher/*' > "$WORK/sources.txt"
-find tools/golden/java -name '*.java' >> "$WORK/sources.txt"
+find tools/golden/java tools/golden/shared -name '*.java' >> "$WORK/sources.txt"
 javac -encoding UTF-8 --release 17 -nowarn -Xlint:none -cp "$WORK/root/shim" -d "$WORK/classes" @"$WORK/sources.txt" 2>&1 | grep -v '^Note:' || true
 CP="$WORK/classes:$WORK/root/shim:$SRC"
 
