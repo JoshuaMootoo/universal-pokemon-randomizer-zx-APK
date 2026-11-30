@@ -29,7 +29,7 @@ Use a normal local folder, not OneDrive (it can lock files during builds):
 cd E:\Local\Documents
 ```
 ```bash
-git clone -b claude/wizardly-wozniak-5zrlnc https://github.com/JoshuaMootoo/universal-pokemon-randomizer-zx-APK.git
+git clone https://github.com/JoshuaMootoo/universal-pokemon-randomizer-zx-APK.git
 ```
 
 ## 3. Copy the ROMs in (copy, never move)

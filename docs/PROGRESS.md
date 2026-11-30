@@ -2,7 +2,7 @@
 
 **Current phase:** 3 — Android feasibility spike (first phone runs passed; waiting for the run-core re-run and the go/no-go)
 **Last updated:** 2026-11-30
-**Branch:** `claude/wizardly-wozniak-5zrlnc` (one branch for all phases)
+**Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
 
 ## Phase 0 — finished on Joshua's PC (2026-11-25)
