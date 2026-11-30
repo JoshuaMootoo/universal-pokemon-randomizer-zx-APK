@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 3 — Android feasibility spike (all measurements done; waiting for Joshua's go/no-go decision before Phase 4)
+**Current phase:** 4 — first usable app (Gen 1 to 5), not started. Phase 3 is done (go decision by Joshua, 2026-11-30)
 **Last updated:** 2026-11-30
 **Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -32,7 +32,7 @@
 ## Phase 0 — cloud session results
 
 ## Phase 3 — status (2026-11-30)
-Joshua approved Phase 3 (2026-11-30).
+Joshua approved Phase 3 (2026-11-30). **Done: Joshua's decision is go (2026-11-30).** Not tested on the phone: the games listed under "Not run on the phone yet".
 
 Done (cloud session, no device):
 - `:app`: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21 (Compose plugin), Compose BOM 2026.11.01, compileSdk 37.1 (Compose 1.13 requires it), minSdk 26, targetSdk 37, `largeHeap`, no `INTERNET` (aapt: only AndroidX's internal DYNAMIC_RECEIVER permission), backups off, R8 off. Debug APK 13.7 MB; contains all 22 config files, 68 patches and `newgui/Bundle.properties` at their package paths.
@@ -168,4 +168,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Joshua: go/no-go for Phase 3 (Claude recommends go: Phase 4 covers Gen 1 to 5 only; Ultra Sun and Ultra Moon need a memory fix in Phase 7). After a go, start Phase 4.
+Phase 4: first usable app, Gen 1 to 5. Start when Joshua says so. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
