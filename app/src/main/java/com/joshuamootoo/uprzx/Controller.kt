@@ -68,11 +68,16 @@ data class UiState(
     val result: ResultUi? = null,
     val error: ErrorUi? = null,
     val notice: String? = null,
+    /** AppTheme name, or null to match the game. */
+    val theme: String? = null,
+    val brightness: Brightness = Brightness.AUTO,
 )
 
 class Controller(private val app: Application) {
     private val engineThread = Executors.newSingleThreadExecutor { r -> Thread(null, r, "uprzx-engine") }
-    private val _state = MutableStateFlow(UiState())
+    private val prefs = app.getSharedPreferences("app", Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow(UiState(theme = prefs.getString("theme", null),
+        brightness = Brightness.entries.firstOrNull { it.name == prefs.getString("brightness", null) } ?: Brightness.AUTO))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private val workDir = File(app.noBackupFilesDir, "work")
@@ -81,7 +86,6 @@ class Controller(private val app: Application) {
     private val settingsFile = File(workDir, "settings.rnqs")
     private val store = SettingsStore(File(app.filesDir, "settings"))
     private val marker = File(app.noBackupFilesDir, "job.running")
-    private val prefs = app.getSharedPreferences("app", Context.MODE_PRIVATE)
     private val resolver get() = app.contentResolver
 
     // Engine thread only:
@@ -160,6 +164,17 @@ class Controller(private val app: Application) {
     }
 
     fun dismissError() = _state.update { it.copy(error = null) }
+    /** Appearance only, so it is allowed while a job runs. */
+    fun setTheme(theme: AppTheme?) {
+        prefs.edit().putString("theme", theme?.name).apply()
+        _state.update { it.copy(theme = theme?.name) }
+    }
+
+    fun setBrightness(b: Brightness) {
+        prefs.edit().putString("brightness", b.name).apply()
+        _state.update { it.copy(brightness = b) }
+    }
+
     fun dismissNotice() = _state.update { it.copy(notice = null) }
 
     fun chooseFolder(uri: Uri) = submit("Opening the folder", "That folder could not be used.") {
@@ -199,8 +214,9 @@ class Controller(private val app: Application) {
             -1L
         }
         val free = StatFs(romDir.path).availableBytes
-        if (size > 0 && free < 4 * size) {
-            throw AppException("Not enough free space: this ROM needs about ${mb(4 * size)} MB free, and the phone has ${mb(free)} MB.")
+        val need = Names.freeSpaceNeeded(size)
+        if (size > 0 && free < need) {
+            throw AppException("Not enough free space: this ROM needs about ${mb(need)} MB free, and the phone has ${mb(free)} MB.")
         }
         val file = File(romDir, Names.sanitise(display))
         try {
@@ -468,6 +484,8 @@ class Controller(private val app: Application) {
             outOfMemory = true
             error("The app ran out of memory and nothing was saved. Close and reopen the app, then try again.", t, seed, settings)
         }
+        Names.isOutOfSpace(t) ->
+            error("The phone ran out of storage space, so nothing was saved. Free some space and try again.", t, seed, settings)
         // The app closes its own ROM first, so this is the on-device test running in the same process.
         t is EngineException && t.kind == EngineException.Kind.BUSY ->
             error("The randomizer is in use, probably by a phone test. Wait for it to finish, then try again.", t, seed, settings)

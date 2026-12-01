@@ -152,7 +152,14 @@ object RomJob {
 
     private fun save(doc: OutputDoc, write: (OutputStream) -> String): String =
         try {
-            doc.openOutput().use { write(it) }
+            doc.openOutput().use { out ->
+                val sha = write(out)
+                // A full phone can accept writes into its cache and fail later: force them to disk now.
+                (out as? java.io.FileOutputStream)?.fd?.let { fd -> try { fd.sync() } catch (e: java.io.SyncFailedException) {
+                    if (Names.isOutOfSpace(e)) throw e // some folders (cloud) cannot sync; the read-back still checks them
+                } }
+                sha
+            }
         } catch (e: Exception) {
             throw AppException("Saving to the chosen folder failed. Check that it has enough free space.", e)
         }
@@ -163,7 +170,8 @@ object RomJob {
         } catch (e: Exception) {
             throw AppException("The saved file could not be read back, so it was not kept.", e)
         }
-        if (actual != expected) throw AppException("The saved file does not match what was written, so it was not kept.")
+        if (actual != expected) throw AppException("The saved file does not match what was written, so it was not kept. The phone " +
+            "or the chosen folder may be full.")
     }
 
     const val MAX_RNQS = 1_000_000

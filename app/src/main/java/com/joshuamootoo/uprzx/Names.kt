@@ -49,6 +49,16 @@ object Names {
         return magic == "NCSD" || magic == "NCCH"
     }
 
+    /**
+     * Working copy + randomized file + saved file, each at most the ROM's size, plus the engine's extracted files
+     * (DS: at most 18 MB measured) and the log. 3DS will need its own figure (Phase 7).
+     */
+    fun freeSpaceNeeded(romBytes: Long): Long = 3 * romBytes + (64L shl 20)
+
+    /** "No space left on device", anywhere in the chain of causes. */
+    fun isOutOfSpace(t: Throwable): Boolean =
+        generateSequence(t) { it.cause }.take(20).any { it.message?.contains("ENOSPC") == true || it.message?.contains("No space left") == true }
+
     /** Error reports never contain file paths (BUILD_SPEC 6.5). */
     fun scrubPaths(text: String): String = text
         .replace(Regex("content://\\S+"), "<uri>")

@@ -36,7 +36,7 @@ class MemorySampler(private val watchDir: File?, private val intervalMs: Long = 
         val rt = Runtime.getRuntime()
         peakJavaHeapBytes = maxOf(peakJavaHeapBytes, rt.totalMemory() - rt.freeMemory())
         peakNativeHeapBytes = maxOf(peakNativeHeapBytes, Debug.getNativeHeapAllocatedSize())
-        if (slow) {
+        if (slow || intervalMs < 100) {
             peakPssKb = maxOf(peakPssKb, Debug.getPss())
             if (watchDir != null) peakWorkDirBytes = maxOf(peakWorkDirBytes, dirBytes(watchDir))
         }

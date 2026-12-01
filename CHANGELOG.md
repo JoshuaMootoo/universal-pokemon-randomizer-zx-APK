@@ -4,6 +4,13 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
+## 0.5.0 (2026-12-01)
+
+- NEW: Colour themes, in App settings. Choose one of 29, or "Match the game" (the default) to change colour with the game you open.
+- NEW: Choose light, dark or automatic brightness. Automatic follows the phone, except that Black themes are dark and White themes are light.
+- CHANGE: Games need less free space: three times the ROM plus 64 MB, instead of four times the ROM.
+- FIX: A clear message when the phone runs out of storage while randomizing or saving.
+
 ## 0.4.0 (2026-12-01)
 
 - NEW: Saved settings. Keep your settings inside the app, in a separate list for each game. Save, load, rename and delete them.

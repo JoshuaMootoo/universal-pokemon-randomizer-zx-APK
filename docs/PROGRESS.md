@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 6 — Nintendo DS, not started (waiting for Joshua to say go). Phase 5 is done (Joshua on 0.4.0, 2026-12-01, when asked for approval: "it works")
+**Current phase:** 6 — Nintendo DS, plus themes (Joshua: "add it in phase 6", 2026-12-01). Phase 5 is done (Joshua on 0.4.0: "it works")
 **Last updated:** 2026-12-01
 **Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -35,6 +35,23 @@
 Joshua asked for a download and "what changed" page on GitHub. Ready: `CHANGELOG.md`, README install section, `tools/release/` (build from a commit, sign, check, draft release). Every new version needs a `CHANGELOG.md` section.
 Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APKs and start on the emulator, each installed over the previous one; a file in the app's storage survives the update.
 Open: signing key (Joshua runs `tools/release/new-key.ps1`) and Joshua's OK to publish. NOT VERIFIED: a release APK on Joshua's phone, an upload to GitHub, Android 8.
+
+## Phase 6 — status (2026-12-01)
+Version 0.5.0. No engine or `:core` file changed.
+
+Done:
+- Themes (Joshua's request): `Palette.kt` (29 colour themes computed from a hue, colours only), `AppSettingsScreen.kt` (picker, brightness). Default is "Match the game", keyed on the ROM name. Automatic brightness: Black themes dark, White themes light, the rest follow the phone.
+- Free-space check is now 3x the ROM + 64 MB (working copy, output, saved file, extracted files).
+- Out-of-space messages; saved files are synced before the read-back.
+
+Results (Joshua's PC and emulator, 2026-12-01):
+- `:app:testDebugUnitTest` passes, including 5 theme tests: text contrast of every theme in light and dark, and the right theme for all 28 ROM names (it caught Yellow being matched to Y).
+- Emulator: FireRed and White themes by game, picked theme and brightness survive a restart. Full phone with White: refused before copying (832 MB asked, 585 free); out of space while saving and while randomizing both give a message and leave no file in the folder or in app storage; the next run with space works. When saving, the writes and the sync report success on a full phone and only the read-back notices.
+- Emulator, `ResourceUseDeviceTest` (max profile, app path): White 2 peak disk 1079 MB (check asks 1600), peak Java heap 48 MB (sampled, limit 576), 16 s; HeartGold 387 MB (448), 44 MB. `savedFilesMatchTheDesktopReference` on Red, Emerald, HeartGold, White 2: 51/51 identical.
+
+NOT VERIFIED:
+- 0.5.0 on Joshua's phone; `ResourceUseDeviceTest` for all nine DS games there.
+- Boot tests of the eight DS games other than Black (Joshua).
 
 ## Phase 5 — status (2026-12-01)
 Started on Joshua's "ok it worked" (Phase 4 boot check). Built and tested on an emulator and on Joshua's phone; Joshua: "it works" (0.4.0).
@@ -221,8 +238,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Phase 6 (DS), remaining after Phases 4 and 5 (golden tests and the options model already pass for all 9 DS games on the phone):
-1. Boot tests by Joshua: Diamond, Pearl, Platinum, HeartGold, SoulSilver, White, Black 2, White 2 (Black: booted in Phase 4).
-2. Measure memory, temp disk and time on the phone for the 9 DS games through the app's own path, and tune the free-space check (now 4x the ROM, so 2 GB for Black 2).
-3. Test a full phone: not enough space before copying, and running out while saving.
-Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
+Phase 6, remaining: (1) boot tests by Joshua: Diamond, Pearl, Platinum, HeartGold, SoulSilver, White, Black 2, White 2; (2) run `ResourceUseDeviceTest` on the phone with the nine DS ROMs (about 5 minutes, app closed). Every version bump needs a `CHANGELOG.md` section (`tools/release`). Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB. Ultra Sun and Ultra Moon need a memory fix in Phase 7.

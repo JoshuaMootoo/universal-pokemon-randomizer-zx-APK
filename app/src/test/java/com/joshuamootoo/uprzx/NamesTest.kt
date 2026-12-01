@@ -60,6 +60,11 @@ class NamesTest {
         assertFalse(Names.rnqsLengthOk(ByteArray(7)))
     }
 
+    @Test fun outOfSpace() {
+        assertTrue(Names.isOutOfSpace(RuntimeException("x", java.io.IOException("write failed: ENOSPC (No space left on device)"))))
+        assertFalse(Names.isOutOfSpace(java.io.IOException("read failed: EIO")))
+    }
+
     @Test fun copyHashes() {
         val data = ByteArray(3_000_000) { it.toByte() }
         val out = ByteArrayOutputStream()

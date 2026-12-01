@@ -16,7 +16,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -35,7 +34,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val controller = (application as UprzxApp).controller
         setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            val s by controller.state.collectAsState()
+            UprzxTheme(s) {
                 Surface(Modifier.fillMaxSize()) { Home(controller) }
             }
         }
@@ -69,11 +69,12 @@ private fun Home(c: Controller) {
     }
     /** "" = home, otherwise the title of the options section on screen. */
     var page by rememberSaveable { mutableStateOf("") }
-    if (s.options.isEmpty() && idle) page = ""
+    if (s.options.isEmpty() && idle && page != APP_SETTINGS) page = ""
     BackHandler(page.isNotEmpty()) { page = "" }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        if (page == SAVED && s.options.isNotEmpty()) SavedSettingsPage(s, c, idle, Modifier.weight(1f),
+        if (page == APP_SETTINGS) AppSettingsPage(s, c, Modifier.weight(1f)) { page = "" }
+        else if (page == SAVED && s.options.isNotEmpty()) SavedSettingsPage(s, c, idle, Modifier.weight(1f),
             { pickSettings.launch(arrayOf("*/*")) }) { page = "" }
         else if (page.isNotEmpty() && s.options.isNotEmpty()) OptionsPage(page, s, c, idle, Modifier.weight(1f)) { page = it } else Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -145,6 +146,8 @@ private fun Home(c: Controller) {
                     Text(if (s.folderName == null) "Choose folder" else "Change folder")
                 }
             }
+
+            Section("App") { PickButton(APP_SETTINGS, { page = APP_SETTINGS }, Modifier.fillMaxWidth()) }
 
             Text("Free software under the GPLv3. Built on Universal Pokemon Randomizer ZX by Dabomstew, Ajarmar and contributors.",
                 style = MaterialTheme.typography.bodySmall)
