@@ -221,7 +221,7 @@ class Controller(private val app: Application) {
         }
         val file = File(romDir, Names.sanitise(display))
         try {
-            open(uri).use { input -> file.outputStream().use { input.copyTo(it, 1 shl 20) } }
+            open(uri).use { input -> file.outputStream().use { Streams.copyHashing(input, it) } }
             stage("Reading the ROM")
             var rom = try {
                 Engine.load(file)
@@ -282,7 +282,7 @@ class Controller(private val app: Application) {
             }
             val free = StatFs(outDir.path).availableBytes
             if (size > free) throw AppException("Not enough free space: this update needs ${mb(size)} MB, and the phone has ${mb(free)} MB.")
-            open(uri).use { input -> candidate.outputStream().use { input.copyTo(it, 1 shl 20) } }
+            open(uri).use { input -> candidate.outputStream().use { Streams.copyHashing(input, it) } }
             stage("Applying the game update")
             closeLoaded()
             val test = Engine.load(romFile!!)

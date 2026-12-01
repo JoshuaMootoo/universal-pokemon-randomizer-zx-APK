@@ -24,7 +24,8 @@ class ResourceUseDeviceTest {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val base = ctx.getExternalFilesDir(null)!!
         val roms = (File(base, "testroms").listFiles() ?: emptyArray())
-            .filter { it.extension.lowercase() in setOf("gb", "gbc", "gba", "nds", "cci") }.sortedBy { it.name }
+            .filter { it.extension.lowercase() in setOf("gb", "gbc", "gba", "nds", "cci") }
+            .filter { r -> InstrumentationRegistry.getArguments().getString("rom")?.let { r.name.contains(it) } ?: true }.sortedBy { it.name }
         val profiles = File(base, "golden/profiles.tsv")
         assumeTrue("SKIPPED: no ROMs or profiles pushed", roms.isNotEmpty() && profiles.isFile)
         val max = profiles.readLines().first { it.startsWith("max\t") }.split("\t")[2]
@@ -43,7 +44,7 @@ class ResourceUseDeviceTest {
             sampler.start()
             try {
                 val copy = File(work, Names.sanitise(rom.name))
-                rom.inputStream().use { i -> copy.outputStream().use { i.copyTo(it, 1 shl 20) } }
+                rom.inputStream().use { i -> copy.outputStream().use { Streams.copyHashing(i, it) } }
                 var outBytes = 0L
                 Engine.load(copy).use { loaded ->
                     val folder = object : OutputFolder {

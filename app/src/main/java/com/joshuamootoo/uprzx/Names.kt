@@ -99,11 +99,20 @@ object Streams {
     fun copyHashing(input: InputStream, output: OutputStream?): String {
         val md = MessageDigest.getInstance("SHA-256")
         val buf = ByteArray(1 shl 20)
+        val fd = (output as? java.io.FileOutputStream)?.fd
+        var unsynced = 0L
         while (true) {
             val n = input.read(buf)
             if (n < 0) break
             md.update(buf, 0, n)
             output?.write(buf, 0, n)
+            // Written data waits in memory until Android stores it. With files of several GB that can fill a phone
+            // with 4 GB of memory, and Android then stops the app: so store it in steps.
+            unsynced += n
+            if (fd != null && unsynced >= SYNC_EVERY) {
+                unsynced = 0
+                try { fd.sync() } catch (e: java.io.SyncFailedException) { if (Names.isOutOfSpace(e)) throw e }
+            }
         }
         output?.flush()
         return md.digest().joinToString("") { "%02x".format(it) }
@@ -134,6 +143,8 @@ object Streams {
         }
         return sha256(lines.joinToString("").byteInputStream())
     }
+
+    private const val SYNC_EVERY = 64L shl 20
 
     fun sha256(input: InputStream): String = copyHashing(input, null)
 
