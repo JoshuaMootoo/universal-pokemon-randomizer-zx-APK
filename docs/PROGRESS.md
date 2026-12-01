@@ -65,6 +65,7 @@ Results (Joshua's PC and emulator, 2026-12-01):
 
 NOT VERIFIED:
 - The 0.5.0 screens (themes) on Joshua's phone.
+- 0.5.1 on Joshua's phone. App settings is a cog at the top right of the main screen, fixed while it scrolls (Joshua's request). Emulator, no ROM loaded: opens, Back returns, stays put when scrolled at 2x text size, light and dark. Unit tests pass; the device tests were not rerun (screen layout only).
 - Boot tests of the eight DS games other than Black. Joshua (2026-12-01): "the rom tests i did work in the emulator", games not named; the output folder on the phone holds two Black ROMs (10:37 with 0.2.0, 11:36 with 0.3.0), both with a `.sav`, and no other game.
 
 ## Phase 5 — status (2026-12-01)

@@ -22,10 +22,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
@@ -76,11 +78,17 @@ private fun Home(c: Controller) {
         if (page == APP_SETTINGS) AppSettingsPage(s, c, Modifier.weight(1f)) { page = "" }
         else if (page == SAVED && s.options.isNotEmpty()) SavedSettingsPage(s, c, idle, Modifier.weight(1f),
             { pickSettings.launch(arrayOf("*/*")) }) { page = "" }
-        else if (page.isNotEmpty() && s.options.isNotEmpty()) OptionsPage(page, s, c, idle, Modifier.weight(1f)) { page = it } else Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+        else if (page.isNotEmpty() && s.options.isNotEmpty()) OptionsPage(page, s, c, idle, Modifier.weight(1f)) { page = it }
+        else {
+            // Outside the scrolling part, so the cog is always in reach.
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("UPR ZX for Android (unofficial)", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                IconButton({ page = APP_SETTINGS }) { Icon(painterResource(R.drawable.ic_cog), APP_SETTINGS) }
+            }
+            Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("UPR ZX for Android (unofficial)", style = MaterialTheme.typography.titleLarge)
             s.notice?.let { Section("Notice") { Text(it); TextButton({ c.dismissNotice() }) { Text("OK") } } }
 
             s.result?.let { r ->
@@ -147,10 +155,9 @@ private fun Home(c: Controller) {
                 }
             }
 
-            Section("App") { PickButton(APP_SETTINGS, { page = APP_SETTINGS }, Modifier.fillMaxWidth()) }
-
             Text("Free software under the GPLv3. Built on Universal Pokemon Randomizer ZX by Dabomstew, Ajarmar and contributors.",
                 style = MaterialTheme.typography.bodySmall)
+        }
         }
 
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

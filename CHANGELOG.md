@@ -4,6 +4,10 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
+## 0.5.1 (2026-12-01)
+
+- CHANGE: App settings is now a cog at the top right of the main screen, always in view, instead of a button at the bottom.
+
 ## 0.5.0 (2026-12-01)
 
 - NEW: Colour themes, in App settings. Choose one of 29, or "Match the game" (the default) to change colour with the game you open.
