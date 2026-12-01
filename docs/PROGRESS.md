@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** none in progress. Phase 8 (remaining desktop features) is done: Joshua on 0.7.0, 2026-12-01, after being asked to try the new screens: "all work". Phase 9 (release) waits for Joshua's approval
+**Current phase:** 9, release (Joshua, 2026-12-01: "start phase 9"). 1.0.0 is built and signed from commit 27e6f73; remaining: Joshua installs and tries it, and gives the OK to publish
 **Last updated:** 2026-12-01
 **Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -34,7 +34,23 @@
 ## Releases page - status (2026-12-01)
 Joshua asked for a download and "what changed" page on GitHub. Ready: `CHANGELOG.md`, README install section, `tools/release/` (build from a commit, sign, check, draft release). Every new version needs a `CHANGELOG.md` section.
 Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APKs and start on the emulator, each installed over the previous one; a file in the app's storage survives the update.
-Open: signing key (Joshua runs `tools/release/new-key.ps1`) and Joshua's OK to publish. NOT VERIFIED: a release APK on Joshua's phone, an upload to GitHub, Android 8.
+The signing key exists (Joshua, 2026-12-01). Joshua wants 1.0.0 as the main download. Publishing waits for an OK in words.
+
+## Phase 9 — status (2026-12-01)
+Version 1.0.0 (versionCode 11), commit 27e6f73. No file in `src/` changed. R8 stays off.
+
+Done: the whole GPL and other people's licences inside the app (About), README with what is needed, changelog, GitHub Actions build (`.github/workflows/build.yml`), release script marks 1.0.0 and later as the latest release. Signed APK SHA-256 86719b8f..., certificate f5483ccf... (`tools/release/certificate-sha256.txt`).
+
+Results:
+- GitHub Actions on Linux: `:core:test`, `:app:testDebugUnitTest`, debug and release builds pass; no INTERNET permission; `check-android-api.py` against android-26 passes.
+- Release build (not debuggable, throwaway key) on the emulator: `AppFlowDeviceTest` OK, 6 tests (Red, Crystal, Emerald, HeartGold: 50 saved files identical, presets 12, option model 48); About and licence pages, choose, randomize and save by hand.
+- The randomizer code and data in the release APK are the same as in the local build (per-file checksums); only the line endings of the licence text differed.
+- **PC, generations 1 to 5, every profile, with the release code: 260 identical, 0 different** (`core-1.0.0.tsv`). Generations 6 and 7: 104/104 (`core-p7.tsv`); the engine has not changed since.
+- Security review by Claude, not an audit: permissions are notifications and foreground service only; no network code; only the launcher screen and a system-only AndroidX receiver are reachable by other apps.
+
+A slip: commit 1170528 did not compile and was on `master` for a few minutes (fixed in 27e6f73).
+
+NOT VERIFIED: the signed APK on Joshua's phone; a download from the releases page; running on Android 8 itself.
 
 ## Phase 8 — status (2026-12-01)
 0.8.0 (Joshua, after Phase 8: "could there also be an option to share a randomised rom"): Share button for the saved game (the file in the output folder itself, read permission only, nothing copied). Not for LayeredFS folders or batches. Emulator: the share sheet shows the file, Android grants the chosen app (Quick Share) read access to exactly that file, and a deleted file gives a message. NOT VERIFIED: another app or device actually receiving the file; `AppFlowDeviceTest` was not rerun.
