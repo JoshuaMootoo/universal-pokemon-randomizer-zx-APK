@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 8, remaining desktop features (Joshua, 2026-12-01: "yes start"). Phase 7 (3DS) is done: that message came after Joshua was asked to close it
+**Current phase:** none in progress. Phase 8 (remaining desktop features) is done: Joshua on 0.7.0, 2026-12-01, after being asked to try the new screens: "all work". Phase 9 (release) waits for Joshua's approval
 **Last updated:** 2026-12-01
 **Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -57,7 +57,7 @@ Results:
 
 NOT VERIFIED:
 - The app's `.rndp` and `customnames.rncn` opened by the real desktop program, and the other way round (same layout, read by the same engine classes, but the desktop windows were not run).
-- TalkBack by ear. Sharing a preset to another app. Importing settings strings of real older versions.
+- TalkBack by ear. Importing settings strings of real older versions. (Sharing a preset and batch on the phone: Joshua, "all work".)
 
 ## Phase 7 — status (2026-12-01)
 Version 0.6.0. Engine files changed: `Abstract3DSRomHandler`, `Gen6RomHandler`, `Gen7RomHandler` (ENGINE_CHANGES change 7).
@@ -316,4 +316,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Phase 8. Not booted or tried, carried over: seven DS and 3DS games each (see phases 6 and 7), LayeredFS, a real game update (`testroms/updates/`). Not booted, carried over from Phase 6: Diamond, Pearl, Platinum, HeartGold, SoulSilver, White, Black 2, White 2. Every version bump needs a `CHANGELOG.md` section (`tools/release`). Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB.
+Wait for Joshua's approval before Phase 9. Not booted or tried, carried over: seven DS and 3DS games each (see phases 6 and 7), LayeredFS, a real game update (`testroms/updates/`). Not booted, carried over from Phase 6: Diamond, Pearl, Platinum, HeartGold, SoulSilver, White, Black 2, White 2. Every version bump needs a `CHANGELOG.md` section (`tools/release`). Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB.
