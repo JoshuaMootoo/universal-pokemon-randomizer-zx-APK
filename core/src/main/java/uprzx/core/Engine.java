@@ -148,6 +148,9 @@ public final class Engine {
                     } catch (OutOfMemoryError e) {
                         closeQuietly();
                         throw new EngineException(EngineException.Kind.OUT_OF_MEMORY, "Out of memory while loading", e);
+                    } catch (Error e) { // e.g. StackOverflowError on a bad ROM: do not leave it marked as loaded
+                        closeQuietly();
+                        throw new EngineException(EngineException.Kind.LOAD_FAILED, String.valueOf(e.getMessage()), e);
                     } catch (Exception e) {
                         closeQuietly();
                         throw new EngineException(EngineException.Kind.LOAD_FAILED, String.valueOf(e.getMessage()), e);

@@ -296,6 +296,9 @@ class Controller(private val app: Application) {
             outOfMemory = true
             error("The app ran out of memory and nothing was saved. Close and reopen the app, then try again.", t, seed, settings)
         }
+        // The app closes its own ROM first, so this is the on-device test running in the same process.
+        t is EngineException && t.kind == EngineException.Kind.BUSY ->
+            error("The randomizer is in use, probably by a phone test. Wait for it to finish, then try again.", t, seed, settings)
         t is AppException && t.cause == null -> ErrorUi(t.message!!, null)
         t is AppException -> error(t.message!!, t, seed, settings)
         t is EngineException && t.kind == EngineException.Kind.RANDOMIZATION_FAILED ->
