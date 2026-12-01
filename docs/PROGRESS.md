@@ -49,8 +49,22 @@ Results (Joshua's PC and emulator, 2026-12-01):
 - Emulator: FireRed and White themes by game, picked theme and brightness survive a restart. Full phone with White: refused before copying (832 MB asked, 585 free); out of space while saving and while randomizing both give a message and leave no file in the folder or in app storage; the next run with space works. When saving, the writes and the sync report success on a full phone and only the read-back notices.
 - Emulator, `ResourceUseDeviceTest` (max profile, app path): White 2 peak disk 1079 MB (check asks 1600), peak Java heap 48 MB (sampled, limit 576), 16 s; HeartGold 387 MB (448), 44 MB. `savedFilesMatchTheDesktopReference` on Red, Emerald, HeartGold, White 2: 51/51 identical.
 
+- **Joshua's phone (SM-F976B, Android 17, 512 MB heap), 0.5.0: `ResourceUseDeviceTest` OK, all nine DS games** (max profile, app path; sampled):
+
+| Game | ROM MB | Peak disk MB | Check asks MB | Peak Java heap MB | Peak PSS MB | Seconds |
+|---|---|---|---|---|---|---|
+| Diamond | 64 | 196 | 256 | 46 | 153 | 4 |
+| Pearl | 64 | 196 | 256 | 34 | 127 | 4 |
+| Platinum | 128 | 345 | 448 | 37 | 162 | 6 |
+| HeartGold | 128 | 387 | 448 | 63 | 158 | 14 |
+| SoulSilver | 128 | 387 | 448 | 64 | 201 | 14 |
+| Black | 256 | 654 | 832 | 51 | 147 | 14 |
+| White | 256 | 654 | 832 | 57 | 200 | 13 |
+| Black 2 | 512 | 1079 | 1600 | 72 | 165 | 18 |
+| White 2 | 512 | 1079 | 1600 | 102 | 189 | 21 |
+
 NOT VERIFIED:
-- 0.5.0 on Joshua's phone; `ResourceUseDeviceTest` for all nine DS games there.
+- The 0.5.0 screens (themes) on Joshua's phone.
 - Boot tests of the eight DS games other than Black (Joshua).
 
 ## Phase 5 — status (2026-12-01)
@@ -238,4 +252,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Phase 6, remaining: (1) boot tests by Joshua: Diamond, Pearl, Platinum, HeartGold, SoulSilver, White, Black 2, White 2; (2) run `ResourceUseDeviceTest` on the phone with the nine DS ROMs (about 5 minutes, app closed). Every version bump needs a `CHANGELOG.md` section (`tools/release`). Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
+Phase 6, remaining: boot tests by Joshua: Diamond, Pearl, Platinum, HeartGold, SoulSilver, White, Black 2, White 2. Every version bump needs a `CHANGELOG.md` section (`tools/release`). Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
