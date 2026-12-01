@@ -118,8 +118,8 @@ private fun Home(c: Controller) {
             }
 
             if (s.options.isNotEmpty()) Section("Options") {
-                OutlinedButton({ page = SEARCH }, Modifier.fillMaxWidth()) { Text("Search options") }
-                s.options.forEach { o -> OutlinedButton({ page = o.title }, Modifier.fillMaxWidth()) { Text(o.title) } }
+                PickButton("Search options", { page = SEARCH }, Modifier.fillMaxWidth())
+                s.options.forEach { o -> PickButton(o.title, { page = o.title }, Modifier.fillMaxWidth()) }
             }
 
             Section("Seed") {

@@ -55,9 +55,7 @@ internal fun OptionsPage(page: String, s: UiState, c: Controller, idle: Boolean,
                 Section(title) {
                     g.options.forEach { o ->
                         OptionRow(o, idle, c, { tip = o }, { picking = o.id })
-                        if (o.id == "limitPokemonCheckBox") OutlinedButton({ limiting = true }, enabled = idle && s.limit?.on == true) {
-                            Text("Choose generations")
-                        }
+                        if (o.id == "limitPokemonCheckBox") PickButton("Choose generations", { limiting = true }, Modifier.fillMaxWidth(), idle && s.limit?.on == true)
                     }
                 }
             }
@@ -89,26 +87,44 @@ private fun OptionRow(o: Option, idle: Boolean, c: Controller, showTip: () -> Un
                 RadioButton(o.selected, null, enabled = on)
                 Label(o.label, on)
             }
-            Kind.SLIDER -> {
-                var dragging by remember(o.value) { mutableFloatStateOf(o.value.toFloat()) }
-                Text(dragging.roundToInt().toString(), Modifier.width(40.dp))
-                Slider(dragging, { dragging = it }, Modifier.weight(1f).semantics { contentDescription = o.label }, on,
-                    o.min.toFloat()..o.max.toFloat(), ((o.max - o.min) / o.step - 1).coerceAtLeast(0),
-                    onValueChangeFinished = { c.setOption(o.id, dragging.roundToInt()) })
-            }
-            Kind.SPINNER -> {
+            Kind.SLIDER -> OptionSlider(o, on, c)
+            // Joshua: sliders for the three "Additional Pokemon" counters only; other counters keep - and +.
+            Kind.SPINNER -> if (o.id in SLIDER_COUNTERS) OptionSlider(o, on, c) else {
                 OutlinedButton({ c.setOption(o.id, o.value - 1) }, enabled = on && o.value > o.min) { Text("-") }
                 Text(o.value.toString(), Modifier.padding(horizontal = 16.dp))
                 OutlinedButton({ c.setOption(o.id, o.value + 1) }, enabled = on && o.value < o.max) { Text("+") }
                 Spacer(Modifier.weight(1f))
             }
-            Kind.CHOICE -> OutlinedButton(pick, Modifier.weight(1f), enabled = on) {
-                Text("${o.label}: ${o.choices.getOrElse(o.value) { "-" }}")
-            }
+            Kind.CHOICE -> PickButton(o.choices.getOrElse(o.value) { "-" }, pick, Modifier.weight(1f), on, o.label, "▼")
         }
         if (o.tooltip.isNotBlank()) TextButton(showTip, Modifier.semantics { contentDescription = "About ${o.label}" }) { Text("?") }
     }
 }
+
+private val SLIDER_COUNTERS = setOf("tpBossTrainersSpinner", "tpImportantTrainersSpinner", "tpRegularTrainersSpinner")
+
+@Composable
+private fun RowScope.OptionSlider(o: Option, on: Boolean, c: Controller) {
+    var dragging by remember(o.value) { mutableFloatStateOf(o.value.toFloat()) }
+    Text(dragging.roundToInt().toString(), Modifier.width(40.dp))
+    Slider(dragging, { dragging = it }, Modifier.weight(1f).semantics { contentDescription = o.label }, on,
+        o.min.toFloat()..o.max.toFloat(), ((o.max - o.min) / o.step - 1).coerceAtLeast(0),
+        onValueChangeFinished = { c.setOption(o.id, dragging.roundToInt()) })
+}
+
+/** A filled button that clearly reads as tappable. An outlined one is too faint, above all in dark mode. */
+@Composable
+internal fun PickButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+                        heading: String? = null, arrow: String = "›") =
+    Button(onClick, modifier.heightIn(min = 56.dp), enabled, shape = MaterialTheme.shapes.medium,
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
+        Column(Modifier.weight(1f)) {
+            if (heading != null) Text(heading, style = MaterialTheme.typography.labelMedium)
+            Text(text, style = MaterialTheme.typography.titleMedium)
+        }
+        Text(arrow, style = MaterialTheme.typography.titleMedium)
+    }
 
 @Composable
 private fun Label(text: String, enabled: Boolean) = Text(text, Modifier.padding(start = 12.dp),
