@@ -1,0 +1,36 @@
+# Builds the app and runs the tests that need no ROMs, on every push. No ROMs, keys or secrets are involved, and nothing
+# is published: releases are built and signed on Joshua's PC (tools/release).
+name: Build
+on:
+  push:
+    branches: [master]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build and test
+        run: bash gradlew :core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease --console=plain
+      - name: Check that the app has no internet permission
+        run: |
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$aapt2" dump permissions "$apk"
+          ! "$aapt2" dump permissions "$apk" | grep -q android.permission.INTERNET
+      - name: Check the engine against the oldest supported Android
+        run: |
+          yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager "platforms;android-26" > /dev/null
+          python3 tools/check-android-api.py core/build/libs/core.jar "$ANDROID_HOME"/platforms/android-26/android.jar
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports
+          path: "**/build/reports/tests"

@@ -1,4 +1,4 @@
-// :app - the Android app (BUILD_SPEC 3). Phase 4: first usable app (Gen 1 to 5) plus on-device golden tests.
+// :app - the Android app (BUILD_SPEC 3) and its on-device tests.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -17,8 +17,8 @@ android {
         applicationId = "com.joshuamootoo.uprzx"
         minSdk = 26
         targetSdk = 37
-        versionCode = 10
-        versionName = "0.8.0 (engine 4.6.1)"
+        versionCode = 11
+        versionName = "1.0.0 (engine 4.6.1)"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

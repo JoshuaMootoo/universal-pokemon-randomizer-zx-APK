@@ -40,6 +40,10 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
+tasks.processResources {
+    from("../LICENSE.txt") { into("uprzx/licences") } // shown in the app's About page
+}
+
 tasks.test {
     useJUnitPlatform()
     // The engine reads SysConstants.ROOT_PATH from this property; tests use a fresh folder under build/.

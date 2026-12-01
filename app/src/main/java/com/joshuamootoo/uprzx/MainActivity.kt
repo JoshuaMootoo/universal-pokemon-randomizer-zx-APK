@@ -86,7 +86,8 @@ private fun Home(c: Controller) {
         if (page == APP_SETTINGS) AppSettingsPage(s, c, Modifier.weight(1f), { page = "" }) { page = it }
         else if (page == NAMES) NamesPage(s, c, idle, Modifier.weight(1f)) { page = APP_SETTINGS }
         else if (page == BATCH) BatchPage(s, c, idle, Modifier.weight(1f)) { page = APP_SETTINGS }
-        else if (page == ABOUT) AboutPage(c.version, Modifier.weight(1f)) { page = APP_SETTINGS }
+        else if (page == ABOUT) AboutPage(c.version, Modifier.weight(1f), { page = APP_SETTINGS }) { page = it }
+        else if (page == LICENCE || page == THIRD_PARTY) LicencePage(page, Modifier.weight(1f)) { page = ABOUT }
         else if (page == PRESET) PresetPage(c, idle, Modifier.weight(1f)) { page = "" }
         else if (page == SAVED && s.options.isNotEmpty()) SavedSettingsPage(s, c, idle, Modifier.weight(1f),
             { pickSettings.launch(arrayOf("*/*")) }) { page = "" }

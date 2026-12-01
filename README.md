@@ -1,6 +1,6 @@
 # UPR ZX for Android (unofficial)
 
-An unofficial Android port of the [Universal Pokemon Randomizer ZX](https://github.com/Ajarmar/universal-pokemon-randomizer-zx) v4.6.1. It randomizes Pokemon games of generations 1 to 5 on your phone, and gives the same result as the desktop program for the same game, settings and seed.
+An unofficial Android port of the [Universal Pokemon Randomizer ZX](https://github.com/Ajarmar/universal-pokemon-randomizer-zx) v4.6.1. It randomizes Pokemon games of generations 1 to 7 on your phone, and gives the same result as the desktop program for the same game, settings and seed.
 
 This is not made or supported by the Universal Pokemon Randomizer ZX team. Please do not report problems with this app to them. No ROMs are included: use your own.
 
@@ -12,7 +12,19 @@ This is not made or supported by the Universal Pokemon Randomizer ZX team. Pleas
 2. Open the downloaded file. Android asks you once to allow installs from the browser or file app you used ("Install unknown apps"). Allow it, go back, and tap **Install**.
 3. Open **UPR ZX for Android (unofficial)** and pick your ROM.
 
-You need Android 8.0 or newer. 3DS games (generations 6 and 7) must be decrypted, and need up to 15 GB of free space.
+# What you need
+
+Android 8.0 or newer, and your own ROMs. The app copies a game before it works on it, so it needs free space:
+
+| Games | Free space | Files |
+|---|---|---|
+| Game Boy, Game Boy Color, Game Boy Advance | under 150 MB | `.gb`, `.sgb`, `.gbc`, `.gba` |
+| DS (Diamond to White 2) | 256 MB to 1.6 GB | `.nds` |
+| 3DS (X to Ultra Moon) | 7.5 to 14 GB for a full game file, less for LayeredFS | decrypted `.3ds`, `.cci`, `.cxi`, `.cia`, `.app` |
+
+ZIP and RAR files have to be extracted first. Encrypted 3DS games are refused: the app cannot decrypt them.
+
+Tested on a Samsung Galaxy Z Fold (Android 17) and on emulators with Android 16. Other phones should work, but have not been tried. What has and has not been checked is listed in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 # Update
 
@@ -26,7 +38,9 @@ Going back to an older version means uninstalling first, which deletes the setti
 
 The randomizer is the work of Ajarmar, with significant contributions from darkeye and cleartonic, and is based on the Universal Pokemon Randomizer by Dabomstew. Thanks to all of its contributors.
 
-This app is free software under the [GPLv3](LICENSE.txt), like the original. Changes made to the original code are listed in [docs/ENGINE_CHANGES.md](docs/ENGINE_CHANGES.md).
+This app is free software under the [GPLv3](LICENSE.txt), like the original. Changes made to the original code are listed in [docs/ENGINE_CHANGES.md](docs/ENGINE_CHANGES.md). The licences of everything in the app are shown in it, under App settings, About. The source code of each release is the commit with its tag.
+
+Pokemon is a trademark of Nintendo, Creatures Inc. and GAME FREAK inc. This project is not affiliated with them.
 
 ---
 

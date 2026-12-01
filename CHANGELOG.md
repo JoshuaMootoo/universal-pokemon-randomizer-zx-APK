@@ -4,6 +4,19 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
+## 1.0.0 (2026-12-01)
+
+The first release. Randomizes every game the PC version supports, generations 1 to 7, on your phone.
+
+- Game Boy, Game Boy Color, Game Boy Advance, DS and decrypted 3DS games, with the same result as the PC version for the same game, settings and seed.
+- Every option of the PC version, with search, and settings files (`.rnqs`) that work in both.
+- Saved settings for each game, premade seeds and preset files (`.rndp`), custom names, race mode and batch randomizing.
+- 3DS games as a full game file or LayeredFS, and game updates.
+- Share a randomized game, a preset or settings. Colour themes, light and dark.
+- No ads, no accounts, no internet permission. Free software under the GPLv3.
+
+New since 0.8.0: the whole licence and the credits for other people's work, in App settings, About.
+
 ## 0.8.0 (2026-12-01)
 
 - NEW: Share the randomized game after saving it, for example to another of your devices (not for a LayeredFS folder or after a batch).

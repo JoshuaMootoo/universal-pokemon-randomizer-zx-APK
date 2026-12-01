@@ -9,6 +9,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,13 +31,19 @@ import uprzx.core.Engine
 const val NAMES = "Custom names"
 const val BATCH = "Batch randomizing"
 const val ABOUT = "About"
+const val LICENCE = "Licence"
+const val THIRD_PARTY = "Other people's work"
 const val PRESET = "Premade seed"
 
 /** Pages that do not need an open game. */
-val APP_PAGES = setOf(APP_SETTINGS, NAMES, BATCH, ABOUT, PRESET)
+val APP_PAGES = setOf(APP_SETTINGS, NAMES, BATCH, ABOUT, LICENCE, THIRD_PARTY, PRESET)
 
 /** Where Back goes. */
-fun parentOf(page: String) = if (page in setOf(NAMES, BATCH, ABOUT)) APP_SETTINGS else ""
+fun parentOf(page: String) = when (page) {
+    NAMES, BATCH, ABOUT -> APP_SETTINGS
+    LICENCE, THIRD_PARTY -> ABOUT
+    else -> ""
+}
 
 /** The page's title, and Back where the main screen has the cog (Joshua's request), the same on every page. */
 @Composable
@@ -150,7 +158,7 @@ private fun NumberField(label: String, value: String, enabled: Boolean, bad: Boo
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
 
 @Composable
-internal fun AboutPage(version: String, modifier: Modifier, back: () -> Unit) = Column(modifier) {
+internal fun AboutPage(version: String, modifier: Modifier, back: () -> Unit, go: (String) -> Unit) = Column(modifier) {
     PageTitle(ABOUT, back)
     ScrollPage {
         Section("UPR ZX for Android (unofficial)") { Text("Version $version") }
@@ -162,10 +170,22 @@ internal fun AboutPage(version: String, modifier: Modifier, back: () -> Unit) = 
         Section("Licence") {
             Text("Free software under the GNU General Public License, version 3 or later. It comes with no warranty. The source code " +
                 "is at github.com/JoshuaMootoo/universal-pokemon-randomizer-zx-APK.")
+            PickButton(LICENCE, { go(LICENCE) }, Modifier.fillMaxWidth(), heading = "The whole text")
+            PickButton(THIRD_PARTY, { go(THIRD_PARTY) }, Modifier.fillMaxWidth(), heading = "Credits and licences")
         }
         Section("Privacy") { Text("No ads, no accounts, no tracking. The app has no internet permission.") }
         Text("Pokemon is a trademark of Nintendo, Creatures Inc. and GAME FREAK inc. This app is not affiliated with them.",
             style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+internal fun LicencePage(page: String, modifier: Modifier, back: () -> Unit) = Column(modifier) {
+    // Split into paragraphs, so only what is on screen is laid out.
+    val parts = remember(page) { Licences.text(page).split(Regex("\n\\s*\n")) }
+    PageTitle(page, back)
+    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(parts) { Text(it.trim('\n'), style = MaterialTheme.typography.bodySmall) }
     }
 }
 

@@ -79,5 +79,7 @@ Write-Host "Notes $notesFile"
 # 6. Draft release. GitHub creates the tag v<version> on that commit when the draft is published.
 if ($Draft) {
     Invoke-Checked "Check that the commit is pushed to master" { & git -C $Repo merge-base --is-ancestor $sha origin/master }
-    Invoke-Checked "gh release create" { & gh release create "v$Version" $apk --repo $RepoName --draft --prerelease --target $sha --title "UPR ZX for Android v$Version" --notes-file $notesFile }
+    # 0.x are test versions; from 1.0.0 the newest one is the main download ("Latest") on the releases page.
+    $kind = if ($Version.StartsWith("0.")) { "--prerelease" } else { "--latest" }
+    Invoke-Checked "gh release create" { & gh release create "v$Version" $apk --repo $RepoName --draft $kind --target $sha --title "UPR ZX for Android v$Version" --notes-file $notesFile }
 }
