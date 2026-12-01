@@ -92,7 +92,7 @@ private fun OptionRow(o: Option, idle: Boolean, c: Controller, showTip: () -> Un
             Kind.SLIDER -> {
                 var dragging by remember(o.value) { mutableFloatStateOf(o.value.toFloat()) }
                 Text(dragging.roundToInt().toString(), Modifier.width(40.dp))
-                Slider(dragging, { dragging = it }, Modifier.weight(1f).semantics { contentDescription = o.id }, on,
+                Slider(dragging, { dragging = it }, Modifier.weight(1f).semantics { contentDescription = o.label }, on,
                     o.min.toFloat()..o.max.toFloat(), ((o.max - o.min) / o.step - 1).coerceAtLeast(0),
                     onValueChangeFinished = { c.setOption(o.id, dragging.roundToInt()) })
             }

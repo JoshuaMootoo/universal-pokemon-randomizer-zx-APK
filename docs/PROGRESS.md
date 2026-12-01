@@ -31,6 +31,24 @@
 
 ## Phase 0 — cloud session results
 
+## Phase 5 — status (2026-12-01)
+Started on Joshua's "ok it worked" (Phase 4 boot check). Built and tested on an emulator; not on the phone yet.
+
+Design: the option rules exist only in `NewRandomizerGUI.java`, so they are not retyped. `tools/options/generate.py` copies those methods unchanged into `core/.../options/DesktopOptions.java`, compiled against small stand-ins for the Swing widgets (`Widgets.java`); layout, texts, ranges and button groups come from the `.form`. `OptionModel` is the public API (this replaces the hand-written declarative model of BUILD_SPEC 6.2). No engine file changed.
+Screens: nine option pages (General plus the eight desktop categories), search, tooltips ("?"), Limit Pokemon, load/save `.rnqs`, reset.
+
+Results (Joshua's PC, 2026-12-01):
+- **`tools/options/run-oracle.sh`: the model against the real `NewRandomizerGUI` class with real Swing widgets** (baseline worktree; its constructor is not run, its option code is). All 252 controls' visible/enabled/value plus the settings string after every profile and every random action: **26,260 states on the 20 Gen 1-5 ROMs identical** (3000 tries per ROM), 1,635 on the 3DS ROMs identical (400 tries per ROM). Last Gen 1-5 run on the committed code: 7,209 identical.
+- `:core:test` passes, including 8 option tests without ROMs; `:app:testDebugUnitTest` passes.
+- Emulator (Android 16), `AppFlowDeviceTest`: every profile through the option model gives the desktop window's settings string, also after saving and loading the `.rnqs`: **233/233**; each of the 20 ROMs randomizes from model settings; failed-save and bad-file tests pass.
+- Emulator, by hand: set options (wild random, catch rate slider, custom starter), saved the `.rnqs`, randomized Emerald with seed 4242: output SHA-256 equals the desktop reference engine given that `.rnqs`. A second run gives the same file. Rotation keeps the page. Reset, search, Limit Pokemon dialog, Black's `.rnqs` loaded on Emerald, damaged `.rnqs` refused.
+- Difference from desktop, on purpose: Yellow. Desktop stops half-way when loading a settings file whose third starter is set (7 of the 12 profiles); the app ignores the third starter and loads the rest.
+
+NOT VERIFIED:
+- Everything in Phase 5 on Joshua's phone. `savedFilesMatchTheDesktopReference` (254 cases) was not re-run after `RomJob.prepare` was split.
+- A `.rnqs` saved by the app opened in the desktop program by hand (the engine reads it; the window was not opened).
+- Compose UI tests (none written), TalkBack, unfolded layout, dark mode.
+
 ## Phase 4 — status (2026-12-01)
 Joshua started Phase 4 (2026-11-30). Scope: Gen 1 to 5; settings come from a `.rnqs` saved on the PC (options screen is Phase 5). No engine file changed; `:core`'s facade `Engine.load` now also releases the ROM after a fatal error (7d05720).
 
@@ -193,4 +211,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Phase 5 (BUILD_SPEC 8): option model, all categories, dependency rules, `.rnqs` saving, Limit Pokemon, validation, `docs/PARITY.md`. Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
+Finish Phase 5: install 0.3.0 on the phone, run `AppFlowDeviceTest` there, Joshua tries the option pages. Then stop for his approval. Phase 6 (DS) is mostly covered already (Gen 4-5 pass in Phases 4 and 5), so agree with Joshua what is left of it. Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB. Ultra Sun and Ultra Moon need a memory fix in Phase 7.

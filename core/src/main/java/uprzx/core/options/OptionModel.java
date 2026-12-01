@@ -362,7 +362,7 @@ public final class OptionModel {
                         owner = i;
                     }
                     if (visible(i)) {
-                        options.add(option(i.name, label(i), tip(i), find(i.name), part));
+                        options.add(option(i.name, part && label(i).isEmpty() ? label(owner) : label(i), tip(i), find(i.name), part));
                     }
                 }
                 if (!options.isEmpty()) {
