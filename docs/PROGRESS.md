@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** none in progress. Phase 6 (Nintendo DS, plus themes) is done: Joshua, 2026-12-01, "yes close it". Phase 7 (3DS) waits for Joshua's approval
+**Current phase:** 7, 3DS (Joshua, 2026-12-01: "start"). Built and tested; remaining: Joshua's boot test of a 3DS game. Phase 6 is done (Joshua: "yes close it")
 **Last updated:** 2026-12-01
 **Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -35,6 +35,44 @@
 Joshua asked for a download and "what changed" page on GitHub. Ready: `CHANGELOG.md`, README install section, `tools/release/` (build from a commit, sign, check, draft release). Every new version needs a `CHANGELOG.md` section.
 Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APKs and start on the emulator, each installed over the previous one; a file in the app's storage survives the update.
 Open: signing key (Joshua runs `tools/release/new-key.ps1`) and Joshua's OK to publish. NOT VERIFIED: a release APK on Joshua's phone, an upload to GitHub, Android 8.
+
+## Phase 7 — status (2026-12-01)
+Version 0.6.0. Engine files changed: `Abstract3DSRomHandler`, `Gen6RomHandler`, `Gen7RomHandler` (ENGINE_CHANGES change 7).
+
+Done:
+- **Memory (M3):** Ultra Sun/Moon failed even at 448 MB because the engine read a whole file into memory to checksum it. Now in chunks.
+- 3DS games open in the app; output as full game (`.cxi`), LayeredFS folder or LayeredFS ZIP, every saved file read back and compared.
+- Game updates: one per game code, the app keeps its own copy (`noBackupFilesDir/updates`) until unloaded; title ID checked as desktop does; with an update only LayeredFS, as desktop.
+- Free-space checks for 3DS (`Names.freeSpaceToOpen3DS`, `freeSpaceToRun3DS`). Large copies are synced every 64 MB: without it a 4 GB emulator killed the app for low memory while copying Ultra Sun (app itself at 200 MB); with it the same test passes.
+- Harness: `--directory`, `--update`, `make-3ds-variants.py`, `GOLDEN_LABEL`.
+
+Results:
+- PC, all eight 3DS games, `none` and `max` at -Xmx256M: 16/16 identical to `baseline.tsv`. Ultra Sun `none` also at 192 MB.
+- PC LayeredFS (`none`, `typical`, `max`, `misc-all`): reference from the desktop engine in `baseline-layeredfs.tsv`; `:core` at 512 MB 40/40 identical.
+- PC game update (stand-in, see below): reference `baseline-update.tsv`; `:core` 5/5 identical.
+- PC containers, X as `.cxi`, `.app` and in a synthetic `.cia`: all give the `.cci` output. An update file opened as a game, and a game flagged encrypted (synthetic), are refused.
+- Emulator (Android 16, 4 GB): LayeredFS 12/12 and update 10/10 identical (X, Ultra Sun). Screens driven by hand: X opened, encrypted file and wrong update refused, folder, ZIP and full game saved, update kept after a restart and unloaded.
+- **Joshua's phone (SM-F976B, Android 17, 512 MB heap), app closed, 24/24 test runs OK, 0 failures:** for each of the eight games, full game `none` and `max` 16/16 identical (`device-results.tsv`), LayeredFS test OK (46 of the 48 result lines kept by logcat, all identical), and the memory and disk test below (max profile, app path). It kept running while the phone was unplugged.
+
+| Game | ROM MB | Peak disk MB | Check asks MB | Peak Java heap MB | Peak PSS MB | Seconds |
+|---|---|---|---|---|---|---|
+| X | 2048 | 5511 | 7680 | 153 | 230 | 214 |
+| Y | 2048 | 5515 | 7680 | 160 | 229 | 170 |
+| Omega Ruby | 2048 | 5661 | 7680 | 167 | 238 | 121 |
+| Alpha Sapphire | 2048 | 5673 | 7680 | 158 | 236 | 85 |
+| Sun | 4096 | 10573 | 13824 | 141 | 224 | 105 |
+| Moon | 4096 | 10559 | 13824 | 141 | 235 | 58 |
+| Ultra Sun | 4096 | 11634 | 13824 | 133 | 242 | 88 |
+| Ultra Moon | 4096 | 11654 | 13824 | 143 | 231 | 116 |
+
+A mistake, repaired: the LayeredFS reference run overwrote `baseline.tsv` (the PowerShell script ignored the label variable). It was restored from git, unchanged, before anything was compared with it; the runner now refuses `--directory` and `--update` into `baseline.tsv` or `core.tsv`.
+
+NOT VERIFIED:
+- Booting any randomized 3DS game, full game or LayeredFS (Joshua).
+- A real game update: Joshua has none on the PC. The stand-in is a randomized X under the update's title ID.
+- A real encrypted ROM and a real `.cia` game: only synthetic ones were tried.
+- The 3DS screens on Joshua's phone; the app being left while it copies a 4 GB game (copying is not in the foreground service); an output folder on an SD card or cloud.
+- Full Gen 6-7 comparison of every profile after M3 on the PC: running when this was written (`core-p7.tsv`).
 
 ## Phase 6 — status (2026-12-01)
 Versions 0.5.0 and 0.5.1. No engine or `:core` file changed.
@@ -253,4 +291,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Wait for Joshua's approval before Phase 7. Not booted, carried over from Phase 6: Diamond, Pearl, Platinum, HeartGold, SoulSilver, White, Black 2, White 2. Every version bump needs a `CHANGELOG.md` section (`tools/release`). Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
+Phase 7, remaining: Joshua's boot tests of a 3DS game (full game and LayeredFS), and a real game update if Joshua has one (`testroms/updates/`). Not booted, carried over from Phase 6: Diamond, Pearl, Platinum, HeartGold, SoulSilver, White, Black 2, White 2. Every version bump needs a `CHANGELOG.md` section (`tools/release`). Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB.
