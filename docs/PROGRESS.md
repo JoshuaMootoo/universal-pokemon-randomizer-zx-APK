@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 4 — first usable app (Gen 1 to 5): built and tested on an emulator and on Joshua's phone, waiting for Joshua to boot one output. Phase 3 is done (go decision by Joshua, 2026-11-30)
+**Current phase:** 5 — full options UI, started 2026-12-01. Phase 4 is done (Joshua, 2026-12-01: "ok it worked")
 **Last updated:** 2026-12-01
 **Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -48,12 +48,13 @@ Results (Joshua's PC, 2026-12-01):
 - **Joshua's phone (Galaxy Z Fold8 Ultra SM-F976B, Android 17, 512 MB heap), commit 7d05720, `AppFlowDeviceTest`: OK, 3 tests; 254/254 cases identical**, about 25 minutes. A first attempt was stopped after 10 cases (all identical): the test runs in the app's process, so opening the app during it gave "Another ROM is still loaded", and a force stop ended it. Never open the app during a device test.
 - APK permissions (aapt2): FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC, POST_NOTIFICATIONS, plus AndroidX's internal one. No INTERNET.
 
+- **Joshua's own run (2026-12-01, phone):** Black, his `.rnqs` saved by the desktop app, random seed 111536466978478, saved through the app to a folder Joshua picked. Read back over adb: SHA-256 877b03a9... equals the reference desktop engine run on the PC with the same settings and seed (`run-baseline.ps1` with a one-case profile). Joshua reported it worked; the emulator wrote a `.sav` next to the ROM. Which in-game checks were done (starters, wild, trainer, reload) was not reported.
+
 NOT VERIFIED:
-- The screens and the folder picker on Joshua's phone (automated test only).
 - The "randomizer is in use" message and the fatal load error fix (7d05720): built and unit tests pass, neither was triggered.
-- Booting an output in an emulator or on hardware (Joshua).
+- Booting outputs of games other than Black.
 - Android 8 (API 26, minSdk). `check-android-api.py` was not re-run (no android-26 platform on this PC; `core.jar` sources are unchanged since it passed).
-- Output folders on cloud storage or an SD card; a `.rnqs` saved by the real desktop GUI (the tests write theirs with the engine); dark mode, folded and unfolded layouts, low free space.
+- Output folders on cloud storage or an SD card; dark mode, folded and unfolded layouts, low free space.
 
 ## Phase 3 — status (2026-11-30)
 Joshua approved Phase 3 (2026-11-30). **Done: Joshua's decision is go (2026-11-30).** Not tested on the phone: the games listed under "Not run on the phone yet".
@@ -192,4 +193,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Finish Phase 4: Joshua boots one saved ROM. His ROMs are on the phone in `/sdcard/Roms`: copy test ROMs from there with `adb shell cp`, do not push them over USB. Then Phase 5 (full options UI), after his approval. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
+Phase 5 (BUILD_SPEC 8): option model, all categories, dependency rules, `.rnqs` saving, Limit Pokemon, validation, `docs/PARITY.md`. Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
