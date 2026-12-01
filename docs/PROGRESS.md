@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 4 — first usable app (Gen 1 to 5): built and tested on an emulator, waiting for the phone run and for Joshua to boot one output. Phase 3 is done (go decision by Joshua, 2026-11-30)
+**Current phase:** 4 — first usable app (Gen 1 to 5): built and tested on an emulator and on Joshua's phone, waiting for Joshua to boot one output. Phase 3 is done (go decision by Joshua, 2026-11-30)
 **Last updated:** 2026-12-01
 **Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -32,7 +32,7 @@
 ## Phase 0 — cloud session results
 
 ## Phase 4 — status (2026-12-01)
-Joshua started Phase 4 (2026-11-30). Scope: Gen 1 to 5; settings come from a `.rnqs` saved on the PC (options screen is Phase 5). No engine or `:core` file changed.
+Joshua started Phase 4 (2026-11-30). Scope: Gen 1 to 5; settings come from a `.rnqs` saved on the PC (options screen is Phase 5). No engine file changed; `:core`'s facade `Engine.load` now also releases the ROM after a fatal error (7d05720).
 
 Done:
 - `RomJob` (load settings, desktop tweak and visibility rules, desktop pre-save checks, randomize, save, read back and compare SHA-256, delete everything on failure), `Controller` (state, single engine thread), `RandomizeService` (foreground service, type dataSync), `SafFiles` (system folder picker), `MainActivity` (screen), `Names` (pure helpers). `SpikeMetrics` moved to the tests.
@@ -45,13 +45,15 @@ Results (Joshua's PC, 2026-12-01):
 - `:app:testDebugUnitTest`: 8 tests, 0 failures. `:core:test` passes.
 - **Emulator (Pixel 9a AVD, Android 16, x86_64, 576 MB heap limit), `AppFlowDeviceTest`: OK, 3 tests; 254/254 cases identical to `baseline.tsv`** (all 20 Gen 1-5 ROMs, all profiles; the 6 N/A reference cases are skipped). Also: failed ROM save, failed read-back and failed log save leave no files; bad `.rnqs` files are rejected.
 - Screens driven on the emulator with the real pickers: Emerald and HeartGold (`typical`, seed 1234567890) saved files match the reference; a second run with the same name got "(1)"; rotating and leaving the app mid-run; 3DS, ZIP and junk files give the right message; process killed while saving HeartGold: partial file removed at next start, finished files kept.
+- **Joshua's phone (Galaxy Z Fold8 Ultra SM-F976B, Android 17, 512 MB heap), commit 7d05720, `AppFlowDeviceTest`: OK, 3 tests; 254/254 cases identical**, about 25 minutes. A first attempt was stopped after 10 cases (all identical): the test runs in the app's process, so opening the app during it gave "Another ROM is still loaded", and a force stop ended it. Never open the app during a device test.
 - APK permissions (aapt2): FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC, POST_NOTIFICATIONS, plus AndroidX's internal one. No INTERNET.
 
 NOT VERIFIED:
-- Anything from Phase 4 on Joshua's phone (not plugged in): run `AppFlowDeviceTest` there.
+- The screens and the folder picker on Joshua's phone (automated test only).
+- The "randomizer is in use" message and the fatal load error fix (7d05720): built and unit tests pass, neither was triggered.
 - Booting an output in an emulator or on hardware (Joshua).
-- Android 8 (API 26, minSdk) and Android 17. `check-android-api.py` was not re-run (no android-26 platform on this PC; `core.jar` sources are unchanged since it passed).
-- Output folders on cloud storage or an SD card; a `.rnqs` saved by the real desktop GUI (the tests write theirs with the engine); dark mode, unfolded layout, low free space.
+- Android 8 (API 26, minSdk). `check-android-api.py` was not re-run (no android-26 platform on this PC; `core.jar` sources are unchanged since it passed).
+- Output folders on cloud storage or an SD card; a `.rnqs` saved by the real desktop GUI (the tests write theirs with the engine); dark mode, folded and unfolded layouts, low free space.
 
 ## Phase 3 — status (2026-11-30)
 Joshua approved Phase 3 (2026-11-30). **Done: Joshua's decision is go (2026-11-30).** Not tested on the phone: the games listed under "Not run on the phone yet".
@@ -190,4 +192,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Finish Phase 4: run `AppFlowDeviceTest` on Joshua's phone when it is plugged in, and Joshua boots one saved ROM. Then Phase 5 (full options UI), after his approval. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
+Finish Phase 4: Joshua boots one saved ROM. His ROMs are on the phone in `/sdcard/Roms`: copy test ROMs from there with `adb shell cp`, do not push them over USB. Then Phase 5 (full options UI), after his approval. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
