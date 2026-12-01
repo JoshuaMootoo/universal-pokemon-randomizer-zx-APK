@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -57,8 +58,16 @@ private fun Home(c: Controller) {
     // The job runs whether or not notifications are allowed; without them only the progress line is missing.
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { start() }
 
+    val saveSettings = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
+        if (it != null) c.saveSettings(it)
+    }
+    /** "" = home, otherwise the title of the options section on screen. */
+    var page by rememberSaveable { mutableStateOf("") }
+    if (s.options.isEmpty() && idle) page = ""
+    BackHandler(page.isNotEmpty()) { page = "" }
+
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Column(
+        if (page.isNotEmpty() && s.options.isNotEmpty()) OptionsPage(page, s, c, idle, Modifier.weight(1f)) { page = it } else Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -95,10 +104,22 @@ private fun Home(c: Controller) {
             }
 
             Section("Settings") {
-                Text(s.settingsName ?: "None chosen, so nothing will be randomized. Choose a .rnqs file saved by the PC version.")
+                Text(when {
+                    s.settingsName != null -> s.settingsName + if (s.optionsChanged) " (changed)" else ""
+                    s.optionsChanged -> "Your own options"
+                    else -> "Nothing will be randomized yet. Set the options below, or load a .rnqs settings file."
+                })
                 s.warnings.forEach { Warning(it) }
-                Button({ pickSettings.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Choose settings file") }
-                if (s.settingsName != null) TextButton({ c.clearSettings() }, enabled = idle) { Text("Remove settings file") }
+                Button({ pickSettings.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Load settings file") }
+                if (s.options.isNotEmpty()) Row {
+                    TextButton({ saveSettings.launch((s.rom?.name ?: "settings") + ".rnqs") }, enabled = idle) { Text("Save settings") }
+                    TextButton({ c.resetOptions() }, enabled = idle) { Text("Reset options") }
+                }
+            }
+
+            if (s.options.isNotEmpty()) Section("Options") {
+                OutlinedButton({ page = SEARCH }, Modifier.fillMaxWidth()) { Text("Search options") }
+                s.options.forEach { o -> OutlinedButton({ page = o.title }, Modifier.fillMaxWidth()) { Text(o.title) } }
             }
 
             Section("Seed") {
@@ -160,7 +181,7 @@ private fun Home(c: Controller) {
 }
 
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.labelLarge)
@@ -170,4 +191,4 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 }
 
 @Composable
-private fun Warning(text: String) = Text(text, color = MaterialTheme.colorScheme.error)
+internal fun Warning(text: String) = Text(text, color = MaterialTheme.colorScheme.error)

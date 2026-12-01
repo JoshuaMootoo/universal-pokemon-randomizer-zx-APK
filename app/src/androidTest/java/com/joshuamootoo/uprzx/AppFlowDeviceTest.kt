@@ -19,6 +19,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import uprzx.core.Engine
+import uprzx.core.options.OptionModel
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -119,6 +120,49 @@ class AppFlowDeviceTest {
         }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
         assumeTrue("SKIPPED: nothing could be compared", identical > 0)
+    }
+
+    /**
+     * Phase 5: every test profile loaded into the option model on this device gives the settings string the real desktop
+     * window gives on the PC (golden/expected-settings.tsv, made by tools/options/run-oracle.sh), and a ROM can be
+     * randomized with settings that came from the model. Profile rows also go through a saved .rnqs and back.
+     */
+    @Test fun optionModelMatchesTheDesktopWindow() {
+        val expectedFile = File(base, "golden/expected-settings.tsv")
+        val profilesFile = File(base, "golden/profiles.tsv")
+        val roms = roms()
+        assumeTrue("SKIPPED: no ROMs or expected settings pushed", roms.isNotEmpty() && expectedFile.isFile)
+        val expected = expectedFile.readLines().map { it.split("\t") }.associate { (it[0] to it[1]) to it[2] }
+        val profiles = profilesFile.readLines().filter { it.isNotEmpty() && !it.startsWith("#") }.map { it.split("\t") }
+        var compared = 0
+        val problems = mutableListOf<String>()
+        for (rom in roms) Engine.load(rom).use { loaded ->
+            val m = OptionModel(loaded.handler())
+            for (p in profiles) {
+                val want = expected[rom.name to p[0]] ?: continue
+                val s = Settings.fromString(p[2])
+                RomJob.tweak(s, loaded)
+                m.load(s)
+                val got = m.settings().toString()
+                val f = File(work, "m.rnqs")
+                Engine.writeSettings(m.settings(), f)
+                m.load(RomJob.readSettings(f))
+                if (got != want) problems += "${rom.name} ${p[0]}: settings differ"
+                if (m.settings().toString() != want) problems += "${rom.name} ${p[0]}: changed by saving and loading"
+                compared++
+            }
+            m.snapshot()
+            m.reset()
+            m.tap("wpRandomRadioButton")
+            m.set("tpComboBox", 1)
+            val created = mutableListOf<OutputDoc>()
+            val r = RomJob.run(loaded, rom.name, PreparedSettings(m.settings(), emptyList()), 7, work, DirFolder(), {}, { created += it })
+            if (File(out, r.romName).length() == 0L) problems += "${rom.name}: empty output"
+            created.forEach { it.delete() }
+        }
+        Log.i("UPRZX-APPFLOW", "option model: $compared profiles compared, ${problems.size} problems")
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
+        assumeTrue("SKIPPED: nothing compared", compared > 0)
     }
 
     /** Full storage, a lost SD card, a bad write: nothing half-written may stay behind. */

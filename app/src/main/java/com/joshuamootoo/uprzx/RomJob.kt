@@ -52,6 +52,16 @@ object RomJob {
         prepare(if (rnqs != null) readSettings(rnqs) else Settings().apply { selectedEXPCurve = ExpCurve.MEDIUM_FAST }, rom)
 
     fun prepare(s: Settings, rom: LoadedRom): PreparedSettings {
+        val warnings = tweak(s, rom)
+        s.currentRestrictions?.limitToGen(rom.info().generation) // desktop restoreStateFromSettings
+        s.romName = rom.info().name
+        // Options the desktop GUI hides for this game never reach the engine there; some of them crash it.
+        GuiVisibility.apply(s, rom.handler())
+        return PreparedSettings(s, warnings)
+    }
+
+    /** Adjusts settings to this ROM as desktop loadQS does, and returns the warnings desktop shows. */
+    fun tweak(s: Settings, rom: LoadedRom): List<String> {
         val warnings = mutableListOf<String>()
         val feedback = s.tweakForRom(rom.handler())
         if (feedback.isChangedStarter && s.startersMod == Settings.StartersMod.CUSTOM) warnings += text("GUI.starterUnavailable")
@@ -59,11 +69,7 @@ object RomJob {
             warnings += "Some misc. tweaks in the settings file are not available for this game and were left out."
         }
         if (s.isUpdatedFromOldVersion) warnings += text("GUI.settingsFileOlder")
-        s.currentRestrictions?.limitToGen(rom.info().generation) // desktop restoreStateFromSettings
-        s.romName = rom.info().name
-        // Options the desktop GUI hides for this game never reach the engine there; some of them crash it.
-        GuiVisibility.apply(s, rom.handler())
-        return PreparedSettings(s, warnings)
+        return warnings
     }
 
     /** The desktop checks before saving (NewRandomizerGUI.saveROM), for settings that came from a file. */

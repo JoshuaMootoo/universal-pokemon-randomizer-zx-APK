@@ -25,4 +25,10 @@ echo "== Desktop window"
 java -Xmx4g -Djava.awt.headless=true -cp "$W/gui$S$B" com.dabomstew.pkrandom.newgui.GuiTrace testroms tools/golden/profiles.tsv "$W/gui.txt" "$STEPS" "$EXT" "$B" "$W/names.txt"
 N=$(wc -l < "$W/gui.txt")
 [ "$N" -gt 0 ] || { echo "NOTHING COMPARED"; exit 2; }
+# What the real window makes of each test profile, for the on-device test. Profiles it fails to load are left out.
+if [ "$EXT" = "gb,gbc,gba,nds" ]; then
+  awk -F'\t' '/^restore threw/ { skip = 1; next }
+    { n = index($1, " profile "); if (n && !skip) print substr($1, 1, n - 1) "\t" substr($1, n + 9) "\t" $NF; skip = 0 }' \
+    "$W/gui.txt" > tools/options/expected-settings.tsv
+fi
 if cmp "$W/model.txt" "$W/gui.txt"; then echo "PASS: $N states identical"; else echo "FAIL: states differ"; exit 1; fi

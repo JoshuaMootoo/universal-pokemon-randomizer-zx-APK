@@ -15,6 +15,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.StatFs
 import androidx.core.content.ContextCompat
+import com.dabomstew.pkrandom.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import uprzx.core.Engine
 import uprzx.core.EngineException
 import uprzx.core.LoadedRom
+import uprzx.core.options.OptionModel
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -41,6 +43,9 @@ data class ResultUi(
     val warnings: List<String>,
 )
 
+/** The Limit Pokemon dialog: which generations are ticked (see OptionModel.limitBits). */
+data class LimitUi(val on: Boolean, val bits: Int, val generation: Int, val needsEarly: Boolean)
+
 data class ErrorUi(val message: String, val report: String?)
 
 data class UiState(
@@ -48,7 +53,11 @@ data class UiState(
     /** Non-null while the engine thread is working: what it is doing (no invented percentages). */
     val stage: String? = "Starting",
     val rom: RomUi? = null,
+    /** The settings file loaded last, and whether options were changed since. */
     val settingsName: String? = null,
+    val optionsChanged: Boolean = false,
+    val options: List<OptionModel.Section> = emptyList(),
+    val limit: LimitUi? = null,
     val folderName: String? = null,
     val warnings: List<String> = emptyList(),
     val result: ResultUi? = null,
@@ -72,6 +81,7 @@ class Controller(private val app: Application) {
     // Engine thread only:
     private var romFile: File? = null
     private var loaded: LoadedRom? = null
+    private var model: OptionModel? = null
     private var pendingSeed: Long? = null
     private var outOfMemory = false
 
@@ -165,7 +175,8 @@ class Controller(private val app: Application) {
         }
         closeLoaded()
         romFile = null
-        _state.update { it.copy(rom = null, warnings = emptyList(), result = null) }
+        _state.update { it.copy(rom = null, warnings = emptyList(), result = null, options = emptyList(), limit = null) }
+        model = null
         romDir.listFiles()?.forEach { it.delete() }
         val size = try {
             resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
@@ -194,14 +205,18 @@ class Controller(private val app: Application) {
             } catch (_: Exception) {
                 null // decoration only
             }
+            model = OptionModel(rom.handler())
             romFile = file
+            publish(changed = false)
             _state.update { it.copy(rom = RomUi(display, i.name, i.code, i.generation, i.supportLevel, i.valid, mascot)) }
         } catch (t: Throwable) {
             closeLoaded()
+            model = null
             file.delete()
             throw t
         }
-        refreshWarnings()
+        // A settings file chosen before this ROM is applied to it.
+        if (_state.value.settingsName != null) applySettings()
     }
 
     fun chooseSettings(uri: Uri) = submit("Reading the settings", "The settings file could not be loaded.") {
@@ -214,23 +229,92 @@ class Controller(private val app: Application) {
         } finally {
             candidate.delete()
         }
-        _state.update { it.copy(settingsName = display, result = null) }
-        refreshWarnings()
+        _state.update { it.copy(settingsName = display, result = null, warnings = emptyList()) }
+        if (romFile != null) applySettings()
     }
 
-    fun clearSettings() = submit("Clearing the settings", "The settings could not be cleared.") {
+    /** Back to nothing randomized, as right after opening the ROM. */
+    fun resetOptions() = submit("Resetting the options", "The options could not be reset.") {
         settingsFile.delete()
+        model?.reset()
+        publish(changed = false)
         _state.update { it.copy(settingsName = null, warnings = emptyList(), result = null) }
     }
 
-    private fun currentSettings(): File? = settingsFile.takeIf { _state.value.settingsName != null }
+    private fun applySettings() {
+        val rom = ensureLoaded()
+        val settings = RomJob.readSettings(settingsFile)
+        val warnings = RomJob.tweak(settings, rom)
+        try {
+            currentModel(rom).load(settings)
+        } catch (e: RuntimeException) {
+            settingsFile.delete()
+            _state.update { it.copy(settingsName = null) }
+            publish(changed = false)
+            throw AppException("This settings file does not fit this game, so it was not loaded.", e)
+        }
+        publish(changed = false)
+        _state.update { it.copy(warnings = warnings) }
+    }
 
     private fun ensureLoaded(): LoadedRom = loaded ?: Engine.load(romFile!!).also { loaded = it }
 
-    private fun refreshWarnings() {
-        val settings = currentSettings()
-        val w = if (romFile == null || settings == null) emptyList() else RomJob.prepare(settings, ensureLoaded()).warnings
-        _state.update { it.copy(warnings = w) }
+    /** After a run the ROM is loaded again, so the options move to the new handler (and the used one can be freed). */
+    private fun currentModel(rom: LoadedRom): OptionModel {
+        val m = model
+        if (m != null && m.isFor(rom.handler())) return m
+        val settings = m?.settings()?.toString()
+        model = null
+        return OptionModel(rom.handler()).also {
+            if (settings != null) it.load(Settings.fromString(settings))
+            model = it
+        }
+    }
+
+    private fun publish(changed: Boolean) {
+        val m = model
+        _state.update {
+            it.copy(options = m?.snapshot() ?: emptyList(), optionsChanged = changed,
+                limit = m?.let { x -> LimitUi(x.limitOn(), x.limitBits(), x.generation(), x.limitNeedsEarlyGeneration()) })
+        }
+    }
+
+    /** One change on the options screen. Quick, so it shows no progress; ignored while a task runs. */
+    private fun edit(change: (OptionModel) -> Unit) {
+        if (_state.value.stage != null) return
+        engineThread.execute {
+            val m = model ?: return@execute
+            try {
+                change(m)
+                publish(changed = true)
+            } catch (e: Exception) {
+                val err = describe("That option could not be changed.", e)
+                _state.update { it.copy(error = err) }
+            }
+        }
+    }
+
+    fun tapOption(id: String) = edit { it.tap(id) }
+    fun setOption(id: String, value: Int) = edit { it.set(id, value) }
+    fun setLimit(bits: Int) = edit { it.setLimit(bits) }
+
+    /** Saves the options as a .rnqs the PC version can open. */
+    fun saveSettings(uri: Uri) = submit("Saving the settings", "The settings could not be saved.") {
+        val m = model ?: throw AppException("Choose a ROM first.")
+        val temp = File(outDir, "save.rnqs")
+        try {
+            Engine.writeSettings(m.settings(), temp)
+            val doc = SafDoc(resolver, uri, Saf.displayName(resolver, uri) ?: "settings.rnqs")
+            val sha = temp.inputStream().use { input -> doc.openOutput().use { Streams.copyHashing(input, it) } }
+            if (doc.openInput().use { Streams.sha256(it) } != sha) throw AppException("The saved settings file is damaged. Save it again.")
+            temp.copyTo(settingsFile, overwrite = true)
+            _state.update { it.copy(settingsName = doc.name, optionsChanged = false, notice = "Settings saved to ${doc.name}.") }
+        } catch (e: Exception) {
+            if (e !is AppException) try { SafDoc(resolver, uri, "").delete() } catch (_: Exception) { }
+            throw e
+        } finally {
+            temp.delete()
+        }
     }
 
     /** Called from the screen. The work runs inside a foreground service, so Android keeps it alive in the background. */
@@ -259,7 +343,7 @@ class Controller(private val app: Application) {
             stage("Reading the ROM")
             val rom = ensureLoaded()
             marker.writeText("")
-            val prepared = RomJob.prepare(currentSettings(), rom)
+            val prepared = PreparedSettings(currentModel(rom).settings(), _state.value.warnings)
             settingsString = prepared.settings.toString()
             val r = RomJob.run(rom, ui.fileName, prepared, pendingSeed, outDir, SafFolder(resolver, folderUri()!!),
                 onStage = { stage(it); onStage(it) },
