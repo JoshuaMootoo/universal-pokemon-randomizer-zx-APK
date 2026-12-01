@@ -23,6 +23,7 @@ package com.dabomstew.pkrandom.romhandlers;
 /*--  along with this program. If not, see <http://www.gnu.org/licenses/>.  --*/
 /*----------------------------------------------------------------------------*/
 /*  Modified 2026-11-28 for "UPR ZX for Android (unofficial)": java.awt BufferedImage/Graphics replaced by PixelImage (BUILD_SPEC 4.3).  */
+/*  Modified 2026-12-01 for "UPR ZX for Android (unofficial)": computeCRC32sForRom reads files in chunks (memory change M3).  */
 
 import com.dabomstew.pkrandom.*;
 import com.dabomstew.pkrandom.constants.*;
@@ -4098,8 +4099,8 @@ public class Gen6RomHandler extends Abstract3DSRomHandler {
         this.actualFileCRC32s = new HashMap<>();
         this.actualCodeCRC32 = FileFunctions.getCRC32(code);
         for (String fileKey : romEntry.files.keySet()) {
-            byte[] file = readFile(romEntry.getFile(fileKey));
-            long crc32 = FileFunctions.getCRC32(file);
+            // Android port (memory, change M3): same value as getCRC32(readFile(...)), read in chunks.
+            long crc32 = readFileCRC32(romEntry.getFile(fileKey));
             this.actualFileCRC32s.put(fileKey, crc32);
         }
     }

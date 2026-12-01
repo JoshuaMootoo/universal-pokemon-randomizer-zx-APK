@@ -22,19 +22,34 @@ import java.io.OutputStream
 /** A failure with a message ready for the screen. */
 class AppException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** A file being created in the folder the user chose. */
-interface OutputDoc {
+/** A file or folder being created in the folder the user chose. */
+interface OutputItem {
     val name: String
-    /** Identifies the file after a restart, to clean up an interrupted run. */
+    /** Identifies it after a restart, to clean up an interrupted run. */
     val key: String
+    fun delete(): Boolean
+}
+
+interface OutputDoc : OutputItem {
     fun openOutput(): OutputStream
     fun openInput(): InputStream
-    fun delete(): Boolean
 }
 
 interface OutputFolder {
     /** Never overwrites: if the name exists, the file gets a different name. */
     fun create(name: String): OutputDoc
+    /** The same for a folder. */
+    fun createDir(name: String): OutputDir = throw UnsupportedOperationException()
+}
+
+/** delete() removes everything in it. */
+interface OutputDir : OutputItem, OutputFolder
+
+/** What a 3DS game is saved as. Other games are always FILE. */
+enum class OutputKind(val label: String, val explanation: String) {
+    FILE("Full game (.cxi)", "A complete game file, about the size of the game."),
+    FOLDER("LayeredFS folder", "Only the changed files, in a folder named after the game's title ID, for a mod folder."),
+    ZIP("LayeredFS ZIP", "The same changed files in one ZIP, easier to move to another device."),
 }
 
 class PreparedSettings(val settings: Settings, val warnings: List<String>)
@@ -102,53 +117,128 @@ object RomJob {
      */
     fun run(
         rom: LoadedRom, romDisplayName: String, prepared: PreparedSettings, seed: Long?, workDir: File,
-        folder: OutputFolder, onStage: (String) -> Unit, onCreated: (OutputDoc) -> Unit, onSeed: (Long) -> Unit = {},
+        folder: OutputFolder, onStage: (String) -> Unit, onCreated: (OutputItem) -> Unit, onSeed: (Long) -> Unit = {},
+        kind: OutputKind = OutputKind.FILE,
     ): JobResult {
         val info = rom.info()
         val s = prepared.settings
         validate(s)
+        if (kind == OutputKind.FILE && info.gameUpdateVersion != null) {
+            // As desktop: the update's files cannot go into the game file.
+            throw AppException(text("GUI.savingWithGameUpdate"))
+        }
         val actualSeed = seed ?: RandomSource.pickSeed()
         onSeed(actualSeed)
         val local = File(workDir, "output." + info.defaultExtension)
         local.delete()
-        val created = mutableListOf<OutputDoc>()
+        val localDir = File(workDir, "output-layeredfs")
+        localDir.deleteRecursively()
+        val created = mutableListOf<OutputItem>()
         var ok = false
         try {
             onStage("Randomizing")
             val settingsString = s.toString()
-            val r = rom.randomize(s, actualSeed, local, false, ProgressListener.NONE)
+            val asDirectory = kind != OutputKind.FILE
+            val r = rom.randomize(s, actualSeed, if (asDirectory) localDir else local, asDirectory, ProgressListener.NONE)
 
-            onStage("Saving the ROM to your folder")
-            val romDoc = newDoc(folder, Names.outputName(romDisplayName, actualSeed, info.defaultExtension), created, onCreated)
-            val sha = local.inputStream().use { input -> save(romDoc) { Streams.copyHashing(input, it) } }
-            onStage("Checking the saved ROM")
-            verify(romDoc, sha)
+            onStage("Saving to your folder")
+            val sha: String
+            val savedName: String
+            when (kind) {
+                OutputKind.FILE -> {
+                    val romDoc = newDoc(folder, Names.outputName(romDisplayName, actualSeed, info.defaultExtension), created, onCreated)
+                    sha = local.inputStream().use { input -> save(romDoc) { Streams.copyHashing(input, it) } }
+                    local.delete() // frees its space before the log and the checks
+                    onStage("Checking the saved ROM")
+                    verify(romDoc, sha)
+                    savedName = romDoc.name
+                }
+                OutputKind.FOLDER -> {
+                    val dir = try {
+                        folder.createDir(Names.outputStem(romDisplayName, actualSeed)).also { created += it; onCreated(it) }
+                    } catch (e: Exception) {
+                        throw AppException(CANNOT_CREATE, e)
+                    }
+                    sha = saveTree(localDir, dir) { onStage("Saving and checking $it") }
+                    savedName = dir.name
+                }
+                OutputKind.ZIP -> {
+                    val doc = newDoc(folder, Names.outputName(romDisplayName, actualSeed, "zip"), created, onCreated)
+                    sha = treeSha256(localDir)
+                    val zipSha = save(doc) { Streams.zipHashing(localDir, it) }
+                    onStage("Checking the saved ZIP")
+                    verify(doc, zipSha)
+                    val inside = try {
+                        doc.openInput().use { Streams.zipTreeSha256(it) }
+                    } catch (e: Exception) {
+                        throw AppException("The saved ZIP could not be read back, so it was not kept.", e)
+                    }
+                    if (inside != sha) throw AppException("The saved ZIP does not match the randomized files, so it was not kept.")
+                    savedName = doc.name
+                }
+            }
 
             // Race mode: desktop does not offer the log, because it would give the answers away.
             var logDoc: OutputDoc? = null
             if (!s.isRaceMode) {
                 onStage("Saving the log")
                 val log = ByteArrayOutputStream().also { r.writeLog(it) }.toByteArray()
-                logDoc = newDoc(folder, romDoc.name + ".log", created, onCreated)
+                logDoc = newDoc(folder, "$savedName.log", created, onCreated)
                 val logSha = save(logDoc) { Streams.copyHashing(log.inputStream(), it) }
                 verify(logDoc, logSha)
             }
             ok = true
-            return JobResult(romDoc.name, logDoc?.name, actualSeed, r.checkValue, sha, settingsString, s.isRaceMode,
+            return JobResult(savedName, logDoc?.name, actualSeed, r.checkValue, sha, settingsString, s.isRaceMode,
                 prepared.warnings, r.logBytes())
         } finally {
             local.delete()
+            localDir.deleteRecursively()
             if (!ok) created.forEach { doc -> try { doc.delete() } catch (_: Exception) { } }
         }
     }
 
-    private fun newDoc(folder: OutputFolder, name: String, created: MutableList<OutputDoc>, onCreated: (OutputDoc) -> Unit): OutputDoc {
+    private fun newDoc(folder: OutputFolder, name: String, created: MutableList<OutputItem>, onCreated: (OutputItem) -> Unit): OutputDoc {
         try {
             return folder.create(name).also { created += it; onCreated(it) }
         } catch (e: Exception) {
-            throw AppException("Could not create a file in the chosen folder. Choose the folder again, or another one.", e)
+            throw AppException(CANNOT_CREATE, e)
         }
     }
+
+    /** Copies a folder, reading every file back. Returns the folder's hash (see treeSha256). */
+    private fun saveTree(from: File, to: OutputDir, onFile: (String) -> Unit): String {
+        val lines = sortedSetOf<String>()
+        fun copy(dir: File, target: OutputFolder, path: String) {
+            for (f in (dir.listFiles() ?: throw AppException("The randomized files could not be read."))) {
+                try {
+                    if (f.isDirectory) {
+                        val d = target.createDir(f.name)
+                        if (d.name != f.name) throw IOException("folder was named ${d.name} instead of ${f.name}")
+                        copy(f, d, "$path${f.name}/")
+                        continue
+                    }
+                    onFile(f.name)
+                    val doc = target.create(f.name)
+                    // The game only finds files with exactly these names.
+                    if (doc.name != f.name) throw IOException("file was named ${doc.name} instead of ${f.name}")
+                    val sha = f.inputStream().use { input -> save(doc) { Streams.copyHashing(input, it) } }
+                    verify(doc, sha)
+                    lines += "$path${f.name}\t$sha\n"
+                } catch (e: AppException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw AppException(CANNOT_CREATE, e)
+                }
+            }
+        }
+        copy(from, to, "")
+        return Streams.sha256(lines.joinToString("").byteInputStream())
+    }
+
+    /** One hash for a folder: the sorted lines "relative/path TAB sha256 LF", hashed. Same as GoldenCase.treeSha256. */
+    fun treeSha256(dir: File): String = Streams.sha256(dir.walkTopDown().filter { it.isFile }
+        .map { it.relativeTo(dir).invariantSeparatorsPath + "\t" + it.inputStream().use(Streams::sha256) + "\n" }
+        .toSortedSet().joinToString("").byteInputStream())
 
     private fun save(doc: OutputDoc, write: (OutputStream) -> String): String =
         try {
@@ -174,5 +264,6 @@ object RomJob {
             "or the chosen folder may be full.")
     }
 
+    private const val CANNOT_CREATE = "Could not create a file in the chosen folder. Choose the folder again, or another one."
     const val MAX_RNQS = 1_000_000
 }

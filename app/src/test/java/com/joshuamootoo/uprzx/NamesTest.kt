@@ -26,6 +26,31 @@ class NamesTest {
         assertEquals("rom randomized 1.gba", Names.outputName(".gba", 1, "gba"))
     }
 
+    @Test fun layeredFsZipHoldsExactlyTheFolder() {
+        val dir = java.nio.file.Files.createTempDirectory("uprzx").toFile()
+        try {
+            java.io.File(dir, "0004/romfs/a/0").mkdirs()
+            java.io.File(dir, "0004/code.bin").writeBytes(ByteArray(3_000_000) { (it * 7).toByte() })
+            java.io.File(dir, "0004/romfs/a/0/1").writeBytes(byteArrayOf(1, 2, 3))
+            java.io.File(dir, "0004/romfs/empty").writeBytes(ByteArray(0))
+            val zip = ByteArrayOutputStream()
+            val sha = Streams.zipHashing(dir, zip)
+            assertEquals(sha, Streams.sha256(zip.toByteArray().inputStream()))
+            assertEquals(RomJob.treeSha256(dir), Streams.zipTreeSha256(zip.toByteArray().inputStream()))
+            java.io.File(dir, "0004/romfs/a/0/1").writeBytes(byteArrayOf(1, 2, 4))
+            assertNotEquals(RomJob.treeSha256(dir), Streams.zipTreeSha256(zip.toByteArray().inputStream()))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun freeSpace3DS() {
+        val gb = 1L shl 30
+        assertEquals(4 * gb + gb * 3 / 2, Names.freeSpaceToOpen3DS(4 * gb))
+        assertEquals(8 * gb + gb * 3 / 2, Names.freeSpaceToRun3DS(4 * gb, OutputKind.FILE))
+        assertTrue(Names.freeSpaceToRun3DS(4 * gb, OutputKind.ZIP) < Names.freeSpaceToRun3DS(4 * gb, OutputKind.FILE))
+    }
+
     @Test fun seeds() {
         assertEquals(Names.SeedInput.Ok(null), Names.parseSeed("  "))
         assertEquals(Names.SeedInput.Ok(-987654321012345), Names.parseSeed("-987654321012345"))

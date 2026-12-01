@@ -24,6 +24,7 @@ package com.dabomstew.pkrandom.romhandlers;
 /*--  along with this program. If not, see <http://www.gnu.org/licenses/>.  --*/
 /*----------------------------------------------------------------------------*/
 /*  Modified 2026-11-28 for "UPR ZX for Android (unofficial)": readGARC with compressThese is disk-backed, writeGARC streams it (memory change M2).  */
+/*  Modified 2026-12-01 for "UPR ZX for Android (unofficial)": readFileCRC32 reads a file in chunks (memory change M3).  */
 
 import com.dabomstew.pkrandom.FileFunctions;
 import com.dabomstew.pkrandom.ctr.GARCArchive;
@@ -156,6 +157,10 @@ public abstract class Abstract3DSRomHandler extends AbstractRomHandler {
     }
 
     public void closeInnerRom() throws IOException {
+        // Android port: also close the update file, or its disk space is only freed when the app ends.
+        if (gameUpdate != null) {
+            gameUpdate.closeROM();
+        }
         baseRom.closeROM();
     }
 
@@ -216,6 +221,27 @@ public abstract class Abstract3DSRomHandler extends AbstractRomHandler {
             return gameUpdate.getFile(location);
         }
         return baseRom.getFile(location);
+    }
+
+    /**
+     * Android port (memory, change M3): the CRC32 of readFile(location), without holding the file in memory.
+     * The file is extracted exactly as readFile does (same temp file, status and originalCRC).
+     */
+    protected long readFileCRC32(String location) throws IOException {
+        NCCH source = (gameUpdate != null && gameUpdate.hasFile(location)) ? gameUpdate : baseRom;
+        java.io.File backing = source.extractFileToTempFile(location);
+        if (backing == null) {
+            return FileFunctions.getCRC32(readFile(location));
+        }
+        java.util.zip.CRC32 checksum = new java.util.zip.CRC32();
+        byte[] buf = new byte[1 << 20];
+        try (FileInputStream in = new FileInputStream(backing)) {
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                checksum.update(buf, 0, n);
+            }
+        }
+        return checksum.getValue();
     }
 
     protected void writeFile(String location, byte[] data) throws IOException {

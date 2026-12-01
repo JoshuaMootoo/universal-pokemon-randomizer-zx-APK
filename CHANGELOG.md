@@ -4,6 +4,13 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
+## 0.6.0 (2026-12-01)
+
+- NEW: 3DS games: X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon. Decrypted files only (`.3ds`, `.cci`, `.cxi`, `.cia`, `.app`); encrypted files are refused.
+- NEW: Save a 3DS game as a full game file (`.cxi`), a LayeredFS folder or a LayeredFS ZIP.
+- NEW: Load a decrypted game update. It stays with that game until you unload it. With an update, only LayeredFS is possible, as on desktop.
+- NOTE: 3DS games need a lot of free space. A 4 GB game needs about 5.5 GB to open and another 9.5 GB to save as a full game.
+
 ## 0.5.1 (2026-12-01)
 
 - CHANGE: App settings is now a cog at the top right of the main screen, always in view, instead of a button at the bottom.

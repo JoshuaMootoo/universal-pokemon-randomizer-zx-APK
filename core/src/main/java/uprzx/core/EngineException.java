@@ -17,6 +17,8 @@ public class EngineException extends Exception {
         /** The output location is not allowed (overwriting the source DS/3DS ROM, non-empty LayeredFS folder). */
         BAD_OUTPUT("GUI.cantOverwriteDS"),
         GAME_UPDATE_FAILED(null),
+        /** Not a 3DS file; an update for another game. Desktop checks both before loading an update. */
+        GAME_UPDATE_INVALID("GUI.invalidGameUpdate"), GAME_UPDATE_MISMATCH("GUI.nonMatchingGameUpdate"),
         RANDOMIZATION_FAILED("GUI.saveFailedMessageNoLog"),
         /** Discard the handler and partial output, and recommend restarting the app (BUILD_SPEC 6.5). */
         OUT_OF_MEMORY(null),

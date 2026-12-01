@@ -39,6 +39,15 @@ class AppFlowDeviceTest {
             return doc(f)
         }
         open fun doc(f: File): OutputDoc = Doc(f)
+        override fun createDir(name: String): OutputDir = SubDir(File(out, name).apply { if (!mkdir()) throw IOException("exists") })
+    }
+
+    private inner class SubDir(val f: File) : OutputDir {
+        override val name get() = f.name
+        override val key get() = f.path
+        override fun delete() = f.deleteRecursively()
+        override fun create(name: String): OutputDoc = Doc(File(f, name).apply { if (!createNewFile()) throw IOException("exists") })
+        override fun createDir(name: String): OutputDir = SubDir(File(f, name).apply { if (!mkdir()) throw IOException("exists") })
     }
 
     private open class Doc(val f: File) : OutputDoc {
@@ -55,7 +64,8 @@ class AppFlowDeviceTest {
     }
 
     private fun roms() = (File(base, "testroms").listFiles() ?: emptyArray())
-        .filter { it.extension.lowercase() in setOf("gb", "gbc", "gba", "nds") }.sortedBy { it.name }
+        .filter { it.extension.lowercase() in setOf("gb", "gbc", "gba", "nds", "cci", "cxi", "app", "cia") }
+        .filter { r -> InstrumentationRegistry.getArguments().getString("rom")?.let { r.name.contains(it) } ?: true }.sortedBy { it.name }
 
     @Test fun savedFilesMatchTheDesktopReference() {
         val roms = roms()
@@ -82,7 +92,7 @@ class AppFlowDeviceTest {
                     Engine.writeSettings(Settings.fromString(p[2]).apply { romName = "x" }, rnqs)
                     Engine.load(rom).use { loaded ->
                         val prepared = RomJob.prepare(rnqs, loaded)
-                        val created = mutableListOf<OutputDoc>()
+                        val created = mutableListOf<OutputItem>()
                         val r = RomJob.run(loaded, rom.name, prepared, seed.toLong(), work, DirFolder(), {}, { created += it })
                         val saved = File(out, r.romName)
                         val sha = saved.inputStream().use { Streams.sha256(it) }
@@ -155,12 +165,77 @@ class AppFlowDeviceTest {
             m.reset()
             m.tap("wpRandomRadioButton")
             m.set("tpComboBox", 1)
-            val created = mutableListOf<OutputDoc>()
+            val created = mutableListOf<OutputItem>()
             val r = RomJob.run(loaded, rom.name, PreparedSettings(m.settings(), emptyList()), 7, work, DirFolder(), {}, { created += it })
             if (File(out, r.romName).length() == 0L) problems += "${rom.name}: empty output"
             created.forEach { it.delete() }
         }
         Log.i("UPRZX-APPFLOW", "option model: $compared profiles compared, ${problems.size} problems")
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
+        assumeTrue("SKIPPED: nothing compared", compared > 0)
+    }
+
+    private fun table(name: String): List<Map<String, String>> {
+        val f = File(base, "golden/$name")
+        if (!f.isFile) return emptyList()
+        val rows = f.readLines().filter { it.isNotEmpty() && !it.startsWith("#") }.map { it.split("\t") }
+        return rows.drop(1).map { r -> rows[0].indices.associate { rows[0][it] to r.getOrElse(it) { "" } } }
+    }
+
+    /**
+     * Phase 7: LayeredFS output, as folder and as ZIP, against the desktop reference (baseline-layeredfs.tsv). With a
+     * golden/update.cia (see tools/golden/make-3ds-variants.py), also that update, against baseline-update.tsv.
+     */
+    @Test fun layeredFsMatchesTheDesktopReference() {
+        val profiles = File(base, "golden/profiles.tsv").takeIf { it.isFile }?.readLines()?.filter { it.isNotEmpty() && !it.startsWith("#") }
+            ?.map { it.split("\t") }?.associate { it[0] to it[2] } ?: emptyMap()
+        var compared = 0
+        val problems = mutableListOf<String>()
+        val update = File(base, "golden/update.cia")
+        for ((reference, withUpdate) in listOf("baseline-layeredfs.tsv" to false, "baseline-update.tsv" to true)) {
+            if (withUpdate && !update.isFile) continue
+            for (row in table(reference)) {
+                val rom = roms().firstOrNull { it.name == row["rom"] } ?: continue
+                if (row["status"] != "OK") continue
+                val what = "${rom.name} ${row["profile"]} ${row["seed"]} update=$withUpdate"
+                // Every kind for the first profile; the folder, which is what the reference holds, for all.
+                val kinds = if (row["profile"] == "none" || withUpdate) listOf(OutputKind.FOLDER, OutputKind.ZIP) else listOf(OutputKind.FOLDER)
+                for (kind in kinds) try {
+                    Engine.load(rom).use { loaded ->
+                        if (withUpdate) loaded.applyGameUpdate(update)
+                        val prepared = RomJob.prepare(Settings.fromString(profiles[row["profile"]]!!), loaded)
+                        val created = mutableListOf<OutputItem>()
+                        val r = RomJob.run(loaded, rom.name, prepared, row["seed"]!!.toLong(), work, DirFolder(), {}, { created += it }, kind = kind)
+                        val saved = File(out, r.romName)
+                        val sha = if (kind == OutputKind.FOLDER) RomJob.treeSha256(saved) else saved.inputStream().use(Streams::zipTreeSha256)
+                        val diffs = mutableListOf<String>()
+                        if (sha != r.sha256) diffs += "reported hash"
+                        if (File(work, "output-layeredfs").exists()) diffs += "local output left"
+                        val comparable = row["settings"] == r.settingsString
+                        if (comparable) {
+                            if (row["outputSha256"] != sha) diffs += "output"
+                            if (row["checkValue"] != r.checkValue.toString()) diffs += "checkValue"
+                            if (row["logSha256"] != SpikeUtil.sha256(SpikeUtil.normaliseLog(r.logBytes))) diffs += "log"
+                            compared++
+                        }
+                        created.forEach { it.delete() }
+                        if (out.list()!!.isNotEmpty()) diffs += "files left"
+                        if (diffs.isNotEmpty()) problems += "$what $kind: $diffs"
+                        Log.i("UPRZX-APPFLOW", "$what | $kind | ${if (diffs.isEmpty()) (if (comparable) "identical" else "not comparable") else diffs}")
+                    }
+                } catch (t: Throwable) {
+                    problems += "$what $kind: $t"
+                    Log.i("UPRZX-APPFLOW", "$what | $kind | ERROR | $t")
+                    out.listFiles()?.forEach { it.deleteRecursively() }
+                }
+                if (withUpdate) Engine.load(rom).use { loaded ->
+                    loaded.applyGameUpdate(update)
+                    assertThrows("no game file with an update", AppException::class.java) {
+                        RomJob.run(loaded, rom.name, RomJob.prepare(null as File?, loaded), 1, work, DirFolder(), {}, {})
+                    }
+                }
+            }
+        }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
         assumeTrue("SKIPPED: nothing compared", compared > 0)
     }

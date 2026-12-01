@@ -23,9 +23,13 @@ object Names {
 
     /** Name for the randomized ROM. Keeps the readable name, drops only characters file systems reject. */
     fun outputName(romDisplayName: String, seed: Long, extension: String): String {
+        return outputStem(romDisplayName, seed) + ".$extension"
+    }
+
+    fun outputStem(romDisplayName: String, seed: Long): String {
         val stem = romDisplayName.substringBeforeLast('.').replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1f]+"), "_")
             .trim(' ', '.').take(100).ifEmpty { "rom" }
-        return "$stem randomized $seed.$extension"
+        return "$stem randomized $seed"
     }
 
     /** Blank = pick a random seed (null in Ok). Any long is accepted, as the engine takes a long. */
@@ -51,9 +55,19 @@ object Names {
 
     /**
      * Working copy + randomized file + saved file, each at most the ROM's size, plus the engine's extracted files
-     * (DS: at most 18 MB measured) and the log. 3DS will need its own figure (Phase 7).
+     * (DS: at most 18 MB measured) and the log. Game Boy to DS; 3DS below.
      */
     fun freeSpaceNeeded(romBytes: Long): Long = 3 * romBytes + (64L shl 20)
+
+    /** 3DS, before opening: the working copy and the engine's extracted files. */
+    fun freeSpaceToOpen3DS(romBytes: Long): Long = romBytes + EXTRACTED_3DS
+
+    /** 3DS, before a run (the working copy is already there): extracted files, output and saved output. */
+    fun freeSpaceToRun3DS(romBytes: Long, kind: OutputKind): Long =
+        if (kind == OutputKind.FILE) 2 * romBytes + EXTRACTED_3DS else 3 * EXTRACTED_3DS
+
+    /** Ultra Sun and Ultra Moon extract about 1.2 GB (measured), and their changed files are less than that. */
+    private const val EXTRACTED_3DS = 1536L shl 20
 
     /** "No space left on device", anywhere in the chain of causes. */
     fun isOutOfSpace(t: Throwable): Boolean =
@@ -93,6 +107,32 @@ object Streams {
         }
         output?.flush()
         return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** Writes a ZIP of everything in [dir] and returns the SHA-256 of the ZIP's bytes. */
+    fun zipHashing(dir: java.io.File, output: OutputStream): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        val zip = java.util.zip.ZipOutputStream(java.security.DigestOutputStream(java.io.BufferedOutputStream(output, 1 shl 20), md))
+        zip.setLevel(1) // game data barely compresses; be quick
+        for (f in dir.walkTopDown().filter { it.isFile }.sortedBy { it.path }) {
+            zip.putNextEntry(java.util.zip.ZipEntry(f.relativeTo(dir).invariantSeparatorsPath))
+            f.inputStream().use { it.copyTo(zip, 1 shl 20) }
+            zip.closeEntry()
+        }
+        zip.finish()
+        zip.flush()
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** What RomJob.treeSha256 gives for the unzipped folder. */
+    fun zipTreeSha256(input: InputStream): String {
+        val lines = sortedSetOf<String>()
+        val zip = java.util.zip.ZipInputStream(java.io.BufferedInputStream(input, 1 shl 20))
+        while (true) {
+            val e = zip.nextEntry ?: break
+            lines += e.name + "\t" + sha256(zip) + "\n"
+        }
+        return sha256(lines.joinToString("").byteInputStream())
     }
 
     fun sha256(input: InputStream): String = copyHashing(input, null)

@@ -4,7 +4,7 @@
 # so this works even though src\ has been changed for Android.
 . (Join-Path $PSScriptRoot "common.ps1")
 $Work = Join-Path $Repo "testroms\golden-work"
-$Label = "baseline"
+$Label = if ($env:GOLDEN_LABEL) { $env:GOLDEN_LABEL } else { "baseline" }
 $Manifest = Join-Path $Repo "tools\golden\manifests\$Label.tsv"
 $Base = Join-Path $Work "baseline-src"
 

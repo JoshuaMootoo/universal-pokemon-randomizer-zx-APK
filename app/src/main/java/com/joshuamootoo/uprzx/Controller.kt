@@ -36,7 +36,7 @@ class UprzxApp : Application() {
 
 data class RomUi(
     val fileName: String, val name: String, val code: String, val generation: Int, val support: String,
-    val valid: Boolean, val mascot: Bitmap?,
+    val valid: Boolean, val mascot: Bitmap?, val is3DS: Boolean, val updateVersion: String?,
 )
 
 data class ResultUi(
@@ -71,13 +71,16 @@ data class UiState(
     /** AppTheme name, or null to match the game. */
     val theme: String? = null,
     val brightness: Brightness = Brightness.AUTO,
+    /** 3DS only. */
+    val outputKind: OutputKind = OutputKind.FILE,
 )
 
 class Controller(private val app: Application) {
-    private val engineThread = Executors.newSingleThreadExecutor { r -> Thread(null, r, "uprzx-engine") }
+    private val engineThread = Executors.newSingleThreadExecutor { r -> Thread(null, r, "uprzx-engine", 16L shl 20) }
     private val prefs = app.getSharedPreferences("app", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(UiState(theme = prefs.getString("theme", null),
-        brightness = Brightness.entries.firstOrNull { it.name == prefs.getString("brightness", null) } ?: Brightness.AUTO))
+        brightness = Brightness.entries.firstOrNull { it.name == prefs.getString("brightness", null) } ?: Brightness.AUTO,
+        outputKind = OutputKind.entries.firstOrNull { it.name == prefs.getString("outputKind", null) } ?: OutputKind.FILE))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private val workDir = File(app.noBackupFilesDir, "work")
@@ -85,6 +88,8 @@ class Controller(private val app: Application) {
     private val outDir = File(workDir, "out")
     private val settingsFile = File(workDir, "settings.rnqs")
     private val store = SettingsStore(File(app.filesDir, "settings"))
+    /** Game updates, one per game code, kept until unloaded (desktop remembers their paths instead). */
+    private val updateDir = File(app.noBackupFilesDir, "updates")
     private val marker = File(app.noBackupFilesDir, "job.running")
     private val resolver get() = app.contentResolver
 
@@ -192,11 +197,7 @@ class Controller(private val app: Application) {
     fun chooseRom(uri: Uri) = submit("Copying the ROM", "The ROM could not be loaded.") {
         val display = Saf.displayName(resolver, uri) ?: "rom.bin"
         val header = open(uri).use { Streams.head(it, 0x104) }
-        // Checked before copying: 3DS files are up to 4 GB.
-        if (Names.looksLike3DS(display, header)) {
-            throw AppException("$display looks like a 3DS game. This version supports Game Boy, Game Boy Advance and DS " +
-                "games. 3DS support comes later.")
-        }
+        val ctr = Names.looksLike3DS(display, header)
         closeLoaded()
         romFile = null
         _state.update { it.copy(rom = null, warnings = emptyList(), result = null, options = emptyList(), limit = null) }
@@ -214,7 +215,7 @@ class Controller(private val app: Application) {
             -1L
         }
         val free = StatFs(romDir.path).availableBytes
-        val need = Names.freeSpaceNeeded(size)
+        val need = if (ctr) Names.freeSpaceToOpen3DS(size) else Names.freeSpaceNeeded(size)
         if (size > 0 && free < need) {
             throw AppException("Not enough free space: this ROM needs about ${mb(need)} MB free, and the phone has ${mb(free)} MB.")
         }
@@ -222,15 +223,27 @@ class Controller(private val app: Application) {
         try {
             open(uri).use { input -> file.outputStream().use { input.copyTo(it, 1 shl 20) } }
             stage("Reading the ROM")
-            val rom = try {
+            var rom = try {
                 Engine.load(file)
             } catch (e: EngineException) {
                 val key = e.kind.bundleKey ?: throw e
                 throw AppException(Names.plain(Engine.bundle().getString(key)).replace("%s", display), e)
             }
             loaded = rom
+            if (updateFile(rom.info().code).isFile) {
+                stage("Applying the game update")
+                try {
+                    rom.applyGameUpdate(updateFile(rom.info().code))
+                } catch (e: EngineException) { // the stored copy is damaged: carry on without it
+                    if (e.kind == EngineException.Kind.OUT_OF_MEMORY) throw e
+                    updateFile(rom.info().code).delete()
+                    closeLoaded()
+                    rom = Engine.load(file)
+                    loaded = rom
+                    _state.update { it.copy(notice = "The saved game update could not be loaded and was removed. Load it again.") }
+                }
+            }
             val i = rom.info()
-            if (i.is3DS) throw AppException("3DS games are not supported in this version yet.")
             val mascot = try {
                 rom.mascot()?.let { Bitmap.createBitmap(it.pixels, it.width, it.height, Bitmap.Config.ARGB_8888) }
             } catch (_: Exception) {
@@ -239,7 +252,7 @@ class Controller(private val app: Application) {
             model = OptionModel(rom.handler())
             romFile = file
             publish(changed = false)
-            _state.update { it.copy(rom = RomUi(display, i.name, i.code, i.generation, i.supportLevel, i.valid, mascot)) }
+            _state.update { it.copy(rom = RomUi(display, i.name, i.code, i.generation, i.supportLevel, i.valid, mascot, i.is3DS, i.gameUpdateVersion)) }
         } catch (t: Throwable) {
             closeLoaded()
             model = null
@@ -249,6 +262,78 @@ class Controller(private val app: Application) {
         refreshSaved()
         // A settings file chosen before this ROM is applied to it.
         if (_state.value.settingsName != null) applySettings()
+    }
+
+    private fun updateFile(code: String) = File(updateDir, "update_" + code.replace(Regex("[^A-Za-z0-9-]"), "_") + ".cia")
+
+    /** Copies a game update into the app, checks that it fits the open game, and applies it. */
+    fun chooseUpdate(uri: Uri) = submit("Copying the game update", "The game update could not be loaded.") {
+        val rom = _state.value.rom ?: throw AppException("Choose a ROM first.")
+        val display = Saf.displayName(resolver, uri) ?: "update.cia"
+        val target = updateFile(rom.code)
+        updateDir.mkdirs()
+        // Same name in another folder, so the engine's temporary folder never collides with the ROM's.
+        val candidate = File(outDir, target.name)
+        try {
+            val size = try {
+                resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
+            } catch (_: Exception) {
+                -1L
+            }
+            val free = StatFs(outDir.path).availableBytes
+            if (size > free) throw AppException("Not enough free space: this update needs ${mb(size)} MB, and the phone has ${mb(free)} MB.")
+            open(uri).use { input -> candidate.outputStream().use { input.copyTo(it, 1 shl 20) } }
+            stage("Applying the game update")
+            closeLoaded()
+            val test = Engine.load(romFile!!)
+            loaded = test
+            try {
+                test.applyGameUpdate(candidate)
+            } catch (e: EngineException) {
+                val key = e.kind.bundleKey ?: throw e
+                // Two names in this text: the file, then the game.
+                throw AppException(Names.plain(Engine.bundle().getString(key)).replaceFirst("%s", display).replaceFirst("%s", rom.name), e)
+            }
+            closeLoaded() // it was reading the candidate
+            target.delete()
+            if (!candidate.renameTo(target)) throw IOException("could not keep the update")
+        } catch (t: Throwable) {
+            closeLoaded()
+            candidate.delete()
+            throw t
+        } finally {
+            reloadAfterUpdate()
+        }
+    }
+
+    fun removeUpdate() = submit("Unloading the game update", "The game update could not be unloaded.") {
+        val rom = _state.value.rom ?: throw AppException("Choose a ROM first.")
+        closeLoaded()
+        updateFile(rom.code).delete()
+        reloadAfterUpdate()
+    }
+
+    /** The ROM with or without its update is a new load; the options carry over to it. */
+    private fun reloadAfterUpdate() {
+        closeLoaded()
+        val rom = ensureLoaded()
+        val changed = _state.value.optionsChanged
+        currentModel(rom)
+        publish(changed)
+        val i = rom.info()
+        _state.update { it.copy(result = null, rom = it.rom?.copy(valid = i.valid, updateVersion = i.gameUpdateVersion)) }
+    }
+
+    fun setOutputKind(kind: OutputKind) {
+        prefs.edit().putString("outputKind", kind.name).apply()
+        _state.update { it.copy(outputKind = kind) }
+    }
+
+    /** What the open game will be saved as: the choice only exists for 3DS, and an update rules out the game file. */
+    fun effectiveKind(s: UiState): OutputKind = when {
+        s.rom?.is3DS != true -> OutputKind.FILE
+        s.rom.updateVersion != null && s.outputKind == OutputKind.FILE -> OutputKind.FOLDER
+        else -> s.outputKind
     }
 
     fun chooseSettings(uri: Uri) = submit("Reading the settings", "The settings file could not be loaded.") {
@@ -380,7 +465,11 @@ class Controller(private val app: Application) {
         return doc
     }
 
-    private fun ensureLoaded(): LoadedRom = loaded ?: Engine.load(romFile!!).also { loaded = it }
+    private fun ensureLoaded(): LoadedRom = loaded ?: Engine.load(romFile!!).also {
+        loaded = it
+        val update = updateFile(it.info().code)
+        if (update.isFile) it.applyGameUpdate(update)
+    }
 
     /** After a run the ROM is loaded again, so the options move to the new handler (and the used one can be freed). */
     private fun currentModel(rom: LoadedRom): OptionModel {
@@ -444,6 +533,15 @@ class Controller(private val app: Application) {
         try {
             if (outOfMemory) throw AppException("Memory ran out earlier. Close and reopen the app, then try again.")
             val ui = _state.value.rom ?: throw AppException("Choose a ROM first.")
+            val kind = effectiveKind(_state.value)
+            if (ui.is3DS) {
+                val free = StatFs(outDir.path).availableBytes
+                val need = Names.freeSpaceToRun3DS(romFile!!.length(), kind)
+                if (free < need) {
+                    throw AppException("Not enough free space: saving this game as ${kind.label} needs about ${mb(need)} MB free, " +
+                        "and the phone has ${mb(free)} MB.")
+                }
+            }
             stage("Reading the ROM")
             val rom = ensureLoaded()
             marker.writeText("")
@@ -452,7 +550,7 @@ class Controller(private val app: Application) {
             val r = RomJob.run(rom, ui.fileName, prepared, pendingSeed, outDir, SafFolder(resolver, folderUri()!!),
                 onStage = { stage(it); onStage(it) },
                 onCreated = { marker.appendText(it.key + "\n") },
-                onSeed = { usedSeed = it })
+                onSeed = { usedSeed = it }, kind = kind)
             marker.delete() // only now is the run complete
             ok = true
             val result = ResultUi(r.romName, r.logName, _state.value.folderName ?: "", r.seed,
@@ -464,7 +562,7 @@ class Controller(private val app: Application) {
             _state.update { it.copy(error = e) }
         } finally {
             closeLoaded() // the engine changed its data: the next run starts from a fresh load
-            outDir.listFiles()?.forEach { it.delete() }
+            outDir.listFiles()?.forEach { it.deleteRecursively() }
             onDone(ok)
             _state.update { it.copy(stage = null) }
         }

@@ -103,6 +103,9 @@ public final class GoldenCase {
                 return r;
             }
             handler.loadRom(rom.toAbsolutePath().toString());
+            // 3DS game update (--update), loaded where the desktop GUI does, right after the ROM.
+            String update = System.getProperty("golden.update");
+            if (update != null) handler.loadGameUpdate(update);
             r.put("gen", Integer.toString(handler.generationOfPokemon()));
             r.put("romName", handler.getROMName());
             r.put("romCode", handler.getROMCode());
@@ -145,13 +148,19 @@ public final class GoldenCase {
             handler.setLog(log);
 
             out = workDir.resolve("out_" + jobIndex + "." + handler.getDefaultExtension());
-            Files.deleteIfExists(out);
-            int checkValue = new Randomizer(settings, handler, bundle, false)
+            boolean asDirectory = Boolean.getBoolean("golden.directory"); // --directory: LayeredFS output (3DS only)
+            if (asDirectory && !(handler instanceof Abstract3DSRomHandler)) {
+                r.put("status", "N/A");
+                r.put("error", "not applicable: LayeredFS output is for 3DS games");
+                return r;
+            }
+            deleteTree(out);
+            int checkValue = new Randomizer(settings, handler, bundle, asDirectory)
                     .randomize(out.toAbsolutePath().toString(), log, seed);
             log.close();
             r.put("checkValue", Integer.toString(checkValue));
-            r.put("outputSha256", sha256(out));
-            r.put("outputBytes", Long.toString(Files.size(out)));
+            r.put("outputSha256", asDirectory ? treeSha256(out) : sha256(out));
+            r.put("outputBytes", Long.toString(asDirectory ? treeBytes(out) : Files.size(out)));
 
             byte[] logBytes = baos.toByteArray();
             r.put("logSha256", sha256(normaliseLog(logBytes)));
@@ -174,7 +183,7 @@ public final class GoldenCase {
             r.put("peakHeapBytes", Long.toString(HeapSampler.stop()));
             try {
                 deleteTempFolders(root);
-                if (out != null && !Boolean.getBoolean("golden.keepOutputs")) Files.deleteIfExists(out);
+                if (out != null && !Boolean.getBoolean("golden.keepOutputs")) deleteTree(out);
             } catch (IOException ignored) {
             }
         }
@@ -295,6 +304,27 @@ public final class GoldenCase {
             Collections.reverse(all);
             for (Path q : all) Files.deleteIfExists(q);
         }
+    }
+
+    private static List<Path> treeFiles(Path dir) throws IOException {
+        try (java.util.stream.Stream<Path> s = Files.walk(dir)) {
+            return s.filter(Files::isRegularFile).collect(java.util.stream.Collectors.toList());
+        }
+    }
+
+    /** One hash for a folder: the lines "relative/path TAB sha256 LF", sorted, hashed. RomJob.treeSha256 in the app is the same. */
+    static String treeSha256(Path dir) throws Exception {
+        TreeSet<String> lines = new TreeSet<>();
+        for (Path p : treeFiles(dir)) {
+            lines.add(dir.relativize(p).toString().replace('\\', '/') + "\t" + sha256(p) + "\n");
+        }
+        return sha256(String.join("", lines).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static long treeBytes(Path dir) throws IOException {
+        long n = 0;
+        for (Path p : treeFiles(dir)) n += Files.size(p);
+        return n;
     }
 
     static String sha256(Path p) throws Exception {

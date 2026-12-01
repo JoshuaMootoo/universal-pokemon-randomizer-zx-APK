@@ -13,9 +13,21 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 
-class SafFolder(private val resolver: ContentResolver, private val tree: Uri) : OutputFolder {
+class SafFolder(resolver: ContentResolver, tree: Uri) : SafParent(resolver, Saf.folderDocument(tree))
+
+class SafDir(resolver: ContentResolver, private val uri: Uri, override val name: String) : SafParent(resolver, uri), OutputDir {
+    override val key: String get() = uri.toString()
+    override fun delete(): Boolean = DocumentsContract.deleteDocument(resolver, uri)
+}
+
+open class SafParent(protected val resolver: ContentResolver, private val parent: Uri) : OutputFolder {
+    override fun createDir(name: String): OutputDir {
+        val uri = DocumentsContract.createDocument(resolver, parent, DocumentsContract.Document.MIME_TYPE_DIR, name)
+            ?: throw IOException("createDocument returned nothing")
+        return SafDir(resolver, uri, Saf.displayName(resolver, uri) ?: name)
+    }
+
     override fun create(name: String): OutputDoc {
-        val parent = Saf.folderDocument(tree)
         // octet-stream so the provider keeps our extension instead of appending its own.
         val uri = DocumentsContract.createDocument(resolver, parent, "application/octet-stream", name)
             ?: throw IOException("createDocument returned nothing")

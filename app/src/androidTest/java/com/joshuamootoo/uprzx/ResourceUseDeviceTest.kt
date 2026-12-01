@@ -24,7 +24,7 @@ class ResourceUseDeviceTest {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val base = ctx.getExternalFilesDir(null)!!
         val roms = (File(base, "testroms").listFiles() ?: emptyArray())
-            .filter { it.extension.lowercase() in setOf("gb", "gbc", "gba", "nds") }.sortedBy { it.name }
+            .filter { it.extension.lowercase() in setOf("gb", "gbc", "gba", "nds", "cci") }.sortedBy { it.name }
         val profiles = File(base, "golden/profiles.tsv")
         assumeTrue("SKIPPED: no ROMs or profiles pushed", roms.isNotEmpty() && profiles.isFile)
         val max = profiles.readLines().first { it.startsWith("max\t") }.split("\t")[2]
@@ -61,7 +61,8 @@ class ResourceUseDeviceTest {
                 }
                 sampler.stop()
                 val disk = sampler.peakWorkDirBytes - before
-                val asks = Names.freeSpaceNeeded(rom.length())
+                val asks = if (rom.extension.lowercase() == "cci") rom.length() + Names.freeSpaceToRun3DS(rom.length(), OutputKind.FILE)
+                    else Names.freeSpaceNeeded(rom.length())
                 if (disk > asks) problems += "${rom.name} used ${SpikeUtil.mb(disk)} MB, the check asks for ${SpikeUtil.mb(asks)} MB"
                 if (outBytes > rom.length()) problems += "${rom.name}: output bigger than the ROM"
                 val row = listOf(rom.name, SpikeUtil.mb(rom.length()), (System.currentTimeMillis() - start) / 1000,

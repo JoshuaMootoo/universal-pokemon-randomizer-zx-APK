@@ -9,6 +9,8 @@
  *                     [--timeout-min 20] [--keep-outputs] [--exclude-file FILE] [--merge]
  *   --merge: keep the existing manifest's rows and replace only the cases run now (same rom/profile/seed).
  *   --mascot: also hash the mascot image (seeded with the case seed), as the GUI draws it after loading.
+ *   --directory: LayeredFS output (3DS only); outputSha256 is then one hash over all files.
+ *   --update FILE: load this 3DS game update after the ROM (limit the run to that game with --roms).
  *   --compare-to FILE: after the run, compare every case with the same rom/profile/seed in FILE.
  * Exit codes: 0 all deterministic, 1 mismatch or fatal error, 2 no ROMs found (SKIPPED).
  */
@@ -44,6 +46,7 @@ public final class GoldenRunner {
             if (a[i].equals("--keep-outputs")) opt.put("keep-outputs", "true");
             else if (a[i].equals("--merge")) opt.put("merge", "true");
             else if (a[i].equals("--mascot")) opt.put("mascot", "true");
+            else if (a[i].equals("--directory")) opt.put("directory", "true");
             else opt.put(a[i].substring(2), a[++i]);
         }
         Path roms = Paths.get(req(opt, "roms"));
@@ -51,6 +54,13 @@ public final class GoldenRunner {
         Path profilesFile = Paths.get(req(opt, "profiles"));
         Path manifest = Paths.get(req(opt, "manifest"));
         String label = req(opt, "label");
+        String manifestName = manifest.getFileName().toString();
+        if ((opt.containsKey("directory") || opt.containsKey("update"))
+                && (manifestName.equals("baseline.tsv") || manifestName.equals("core.tsv"))) {
+            System.out.println("ERROR: --directory and --update need their own manifest: set GOLDEN_LABEL (found 2026-12-01, "
+                    + "when such a run overwrote baseline.tsv)");
+            System.exit(1);
+        }
         String xmx = opt.getOrDefault("xmx", "4608M"); // same as the desktop launcher scripts
         long timeoutMin = Long.parseLong(opt.getOrDefault("timeout-min", "20"));
         Set<Integer> gens = new HashSet<>();
@@ -197,6 +207,8 @@ public final class GoldenRunner {
         cmd.add("-Dfile.encoding=UTF-8");
         if (opt.containsKey("keep-outputs")) cmd.add("-Dgolden.keepOutputs=true");
         if (opt.containsKey("mascot")) cmd.add("-Dgolden.mascot=true");
+        if (opt.containsKey("directory")) cmd.add("-Dgolden.directory=true");
+        if (opt.containsKey("update")) cmd.add("-Dgolden.update=" + Paths.get(opt.get("update")).toAbsolutePath());
         cmd.add("-Duprzx.rootPath=" + root); // :core reads ROOT_PATH from this; the untouched engine ignores it
         cmd.add("-cp");
         cmd.add(System.getProperty("java.class.path"));

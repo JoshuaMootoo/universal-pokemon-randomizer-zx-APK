@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
@@ -55,6 +57,7 @@ private fun Home(c: Controller) {
 
     val pickRom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) c.chooseRom(it) }
     val pickSettings = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) c.chooseSettings(it) }
+    val pickUpdate = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) c.chooseUpdate(it) }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) c.chooseFolder(it) }
     fun start() { (Names.parseSeed(seedText) as? Names.SeedInput.Ok)?.let { c.startJob(context, it.seed) } }
     // The job runs whether or not notifications are allowed; without them only the progress line is missing.
@@ -114,6 +117,13 @@ private fun Home(c: Controller) {
                         }
                     }
                     if (!r.valid) Warning("This does not appear to be a clean, official ROM. You can still randomize it, but you may have problems.")
+                    if (r.is3DS) {
+                        Text("Game update: " + (r.updateVersion ?: "none"))
+                        Row {
+                            TextButton({ pickUpdate.launch(arrayOf("*/*")) }, enabled = idle) { Text("Load game update") }
+                            if (r.updateVersion != null) TextButton({ c.removeUpdate() }, enabled = idle) { Text("Unload") }
+                        }
+                    }
                 }
                 Button({ pickRom.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) {
                     Text(if (s.rom == null) "Choose ROM" else "Choose another ROM")
@@ -146,6 +156,24 @@ private fun Home(c: Controller) {
                     label = { Text("Leave empty for a random seed") },
                     isError = seed is Names.SeedInput.Invalid,
                     supportingText = { if (seed is Names.SeedInput.Invalid) Text("Enter a whole number") })
+            }
+
+            if (s.rom?.is3DS == true) Section("Save as") {
+                val kind = c.effectiveKind(s)
+                OutputKind.entries.forEach { k ->
+                    val possible = k != OutputKind.FILE || s.rom?.updateVersion == null
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .selectable(kind == k, idle && possible, Role.RadioButton) { c.setOutputKind(k) },
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(kind == k, null, enabled = idle && possible)
+                        Column(Modifier.padding(start = 12.dp)) {
+                            Text(k.label)
+                            Text(k.explanation, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                if (s.rom?.updateVersion != null) Text("With a game update loaded, only LayeredFS is possible. Install the same " +
+                    "update where you play the game.", style = MaterialTheme.typography.bodySmall)
             }
 
             Section("Output folder") {

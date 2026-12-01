@@ -9,6 +9,7 @@ import com.dabomstew.pkrandom.PixelImage;
 import com.dabomstew.pkrandom.RandomSource;
 import com.dabomstew.pkrandom.Randomizer;
 import com.dabomstew.pkrandom.Settings;
+import com.dabomstew.pkrandom.exceptions.EncryptedROMException;
 import com.dabomstew.pkrandom.exceptions.RandomizationException;
 import com.dabomstew.pkrandom.romhandlers.Abstract3DSRomHandler;
 import com.dabomstew.pkrandom.romhandlers.AbstractDSRomHandler;
@@ -75,15 +76,41 @@ public final class LoadedRom implements Closeable {
         }
     }
 
-    /** 3DS only. Loads a decrypted game update (.cia). */
+    /**
+     * 3DS only. Loads a decrypted game update (.cia), with the checks desktop makes
+     * (NewRandomizerGUI.applyGameUpdateMenuItemActionPerformed). Its file name must differ from the ROM's, because
+     * the engine names its temporary folder after it. After a failure, close this ROM and load it again.
+     */
     public void applyGameUpdate(File update) throws EngineException {
         checkOpen();
         if (used) {
             throw new IllegalStateException("Reload the ROM before changing the game update");
         }
+        if (!(handler instanceof Abstract3DSRomHandler)) {
+            throw new EngineException(EngineException.Kind.GAME_UPDATE_INVALID, "Game updates are only for 3DS games");
+        }
+        String updateId;
+        try {
+            updateId = Abstract3DSRomHandler.getTitleIdFromFile(update.getAbsolutePath());
+        } catch (RuntimeException e) { // e.g. too short to have a header
+            throw new EngineException(EngineException.Kind.GAME_UPDATE_INVALID, String.valueOf(e.getMessage()), e);
+        }
+        if (updateId == null) {
+            throw new EngineException(EngineException.Kind.GAME_UPDATE_INVALID, "No title ID in the update");
+        }
+        // The update has the game's title ID with 'E' as the 8th character.
+        char[] expected = ((Abstract3DSRomHandler) handler).getTitleIdFromLoadedROM().toCharArray();
+        expected[7] = 'E';
+        if (!updateId.equals(String.valueOf(expected))) {
+            throw new EngineException(EngineException.Kind.GAME_UPDATE_MISMATCH, "The update is for another game");
+        }
         boolean ok;
         try {
             ok = handler.loadGameUpdate(update.getAbsolutePath());
+        } catch (EncryptedROMException e) {
+            throw new EngineException(EngineException.Kind.ENCRYPTED, e.getMessage(), e);
+        } catch (OutOfMemoryError e) {
+            throw new EngineException(EngineException.Kind.OUT_OF_MEMORY, "Out of memory while loading the update", e);
         } catch (Exception e) {
             throw new EngineException(EngineException.Kind.GAME_UPDATE_FAILED, String.valueOf(e.getMessage()), e);
         }

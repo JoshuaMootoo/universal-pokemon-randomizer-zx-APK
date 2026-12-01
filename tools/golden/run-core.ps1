@@ -4,7 +4,7 @@
 # tools\golden\manifests\core.tsv and fails if any case differs from tools\golden\manifests\baseline.tsv.
 . (Join-Path $PSScriptRoot "common.ps1")
 $Work = Join-Path $Repo "testroms\golden-work\core"
-$Label = "core"
+$Label = if ($env:GOLDEN_LABEL) { $env:GOLDEN_LABEL } else { "core" }
 $Manifest = Join-Path $Repo "tools\golden\manifests\$Label.tsv"
 
 # 1. Build :core with the Gradle wrapper, using the JDK found above.

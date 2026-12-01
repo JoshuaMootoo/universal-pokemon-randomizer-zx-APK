@@ -12,7 +12,7 @@ This is not made or supported by the Universal Pokemon Randomizer ZX team. Pleas
 2. Open the downloaded file. Android asks you once to allow installs from the browser or file app you used ("Install unknown apps"). Allow it, go back, and tap **Install**.
 3. Open **UPR ZX for Android (unofficial)** and pick your ROM.
 
-You need Android 8.0 or newer. 3DS games (generations 6 and 7) are not supported yet.
+You need Android 8.0 or newer. 3DS games (generations 6 and 7) must be decrypted, and need up to 15 GB of free space.
 
 # Update
 
