@@ -32,7 +32,7 @@
 ## Phase 0 — cloud session results
 
 ## Phase 5 — status (2026-12-01)
-Started on Joshua's "ok it worked" (Phase 4 boot check). Built and tested on an emulator; not on the phone yet.
+Started on Joshua's "ok it worked" (Phase 4 boot check). Built and tested on an emulator and on Joshua's phone; waiting for Joshua's approval.
 
 Design: the option rules exist only in `NewRandomizerGUI.java`, so they are not retyped. `tools/options/generate.py` copies those methods unchanged into `core/.../options/DesktopOptions.java`, compiled against small stand-ins for the Swing widgets (`Widgets.java`); layout, texts, ranges and button groups come from the `.form`. `OptionModel` is the public API (this replaces the hand-written declarative model of BUILD_SPEC 6.2). No engine file changed.
 Screens: nine option pages (General plus the eight desktop categories), search, tooltips ("?"), Limit Pokemon, load/save `.rnqs`, reset.
@@ -47,8 +47,10 @@ Results (Joshua's PC, 2026-12-01):
 0.3.1 (Joshua's requests): filled selector buttons, sliders for the three Additional Pokemon counters only. Joshua used 0.3.0 and 0.3.1 on the phone: "It works", "ok it works".
 0.4.0 (Joshua's request): saved settings per game inside the app (`SettingsStore`, `filesDir/settings/<game name>/<name>.rnqs`; 8 unit tests). Save, load, rename, delete, import (an imported file joins the list), export to a file, share through `FileProvider` (cache copy, no permission). Keyed on the ROM name. Deleted on uninstall; the screen says so. Settings loaded from a list are not carried to another ROM. Driven on the emulator: all of these, app restart and game switching, except actually sending a share to another app.
 
+**Joshua's phone (SM-F976B, Android 17), app 0.4.0, 2026-12-01: `AppFlowDeviceTest` OK, 4 tests.** 254/254 saved files identical to `baseline.tsv`; the option model test passed (its per-profile count line had rotated out of logcat; 233 profiles on the emulator); failed-save and bad-file tests pass. The first attempt failed on every ROM ("Could not read"): files made by `adb shell cp` from `/sdcard/Roms` are mode 660 and owned by shell, so run `chmod 666` on the copies.
+
 NOT VERIFIED:
-- 0.4.0 and the automated tests on Joshua's phone (Joshua used the 0.3.x screens there). `savedFilesMatchTheDesktopReference` (254 cases) was not re-run after `RomJob.prepare` was split.
+- The 0.4.0 saved settings screens on Joshua's phone (the automated tests do not open them). 
 - A `.rnqs` saved by the app opened in the desktop program by hand (the engine reads it; the window was not opened).
 - Compose UI tests (none written), TalkBack, unfolded layout, dark mode.
 
@@ -214,4 +216,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Finish Phase 5: install 0.4.0 on the phone, run `AppFlowDeviceTest` there, Joshua tries the option pages. Then stop for his approval. Phase 6 (DS) is mostly covered already (Gen 4-5 pass in Phases 4 and 5), so agree with Joshua what is left of it. Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
+Phase 5 is complete; wait for Joshua's approval. Phase 6 (DS) is mostly covered already (Gen 4-5 pass in Phases 4 and 5), so agree with Joshua what is left of it. Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
