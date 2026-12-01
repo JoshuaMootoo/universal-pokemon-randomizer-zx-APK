@@ -65,7 +65,7 @@ Results (Joshua's PC and emulator, 2026-12-01):
 
 NOT VERIFIED:
 - The 0.5.0 screens (themes) on Joshua's phone.
-- Boot tests of the eight DS games other than Black (Joshua).
+- Boot tests of the eight DS games other than Black. Joshua (2026-12-01): "the rom tests i did work in the emulator", games not named; the output folder on the phone holds two Black ROMs (10:37 with 0.2.0, 11:36 with 0.3.0), both with a `.sav`, and no other game.
 
 ## Phase 5 — status (2026-12-01)
 Started on Joshua's "ok it worked" (Phase 4 boot check). Built and tested on an emulator and on Joshua's phone; Joshua: "it works" (0.4.0).
