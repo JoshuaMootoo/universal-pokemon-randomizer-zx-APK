@@ -188,6 +188,22 @@ internal fun LicencePage(page: String, modifier: Modifier, back: () -> Unit) = C
     }
 }
 
+/** First start: the one thing the app needs before it can save anything (Joshua's request). Changed later in App settings. */
+@Composable
+internal fun WelcomePage(idle: Boolean, modifier: Modifier, choose: () -> Unit, skip: () -> Unit) = Column(modifier) {
+    ScrollPage {
+        Text("Welcome to UPR ZX for Android (unofficial)", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+        Section("Where should your randomized games go?") {
+            Text("Choose a folder, or make a new one. The app saves every game and log there.")
+            Text("The app can read and change everything in the folder you choose, so use one that is just for this. You can change it " +
+                "later in App settings, behind the cog.", style = MaterialTheme.typography.bodySmall)
+            Button(choose, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = idle) { Text("Choose folder") }
+            TextButton(skip) { Text("Skip for now") }
+        }
+        Text("You need your own games. No ROMs are included, and the app never goes online.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
 @Composable
 internal fun PresetPage(c: Controller, idle: Boolean, modifier: Modifier, back: () -> Unit) {
     var seed by rememberSaveable { mutableStateOf("") }

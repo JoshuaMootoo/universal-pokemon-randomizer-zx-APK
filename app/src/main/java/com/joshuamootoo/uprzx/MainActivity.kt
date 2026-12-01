@@ -83,7 +83,9 @@ private fun Home(c: Controller) {
     val savePreset = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { if (it != null) c.savePreset(it) }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        if (page == APP_SETTINGS) AppSettingsPage(s, c, Modifier.weight(1f), { page = "" }) { page = it }
+        if (s.engineReady && !s.welcomed && s.folderName == null)
+            WelcomePage(idle, Modifier.weight(1f), { pickFolder.launch(null) }, { c.welcomeDone() })
+        else if (page == APP_SETTINGS) AppSettingsPage(s, c, idle, Modifier.weight(1f), { page = "" }, { pickFolder.launch(null) }) { page = it }
         else if (page == NAMES) NamesPage(s, c, idle, Modifier.weight(1f)) { page = APP_SETTINGS }
         else if (page == BATCH) BatchPage(s, c, idle, Modifier.weight(1f)) { page = APP_SETTINGS }
         else if (page == ABOUT) AboutPage(c.version, Modifier.weight(1f), { page = APP_SETTINGS }) { page = it }
@@ -103,6 +105,12 @@ private fun Home(c: Controller) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             s.notice?.let { Section("Notice") { Text(it); TextButton({ c.dismissNotice() }) { Text("OK") } } }
+
+            // Skipped at the first start, or the folder was deleted: nothing can be saved without one.
+            if (s.engineReady && s.folderName == null) Section("No output folder") {
+                Text("Choose where your randomized games are saved.")
+                Button({ pickFolder.launch(null) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Choose folder") }
+            }
 
             s.result?.let { r ->
                 Section("Saved") {
@@ -219,13 +227,6 @@ private fun Home(c: Controller) {
                     "update where you play the game.", style = MaterialTheme.typography.bodySmall)
             }
 
-            Section("Output folder") {
-                Text(s.folderName ?: "Not chosen yet")
-                Button({ pickFolder.launch(null) }, Modifier.fillMaxWidth(), enabled = idle) {
-                    Text(if (s.folderName == null) "Choose folder" else "Change folder")
-                }
-            }
-
             Text("Free software under the GPLv3. Built on Universal Pokemon Randomizer ZX by Dabomstew, Ajarmar and contributors.",
                 style = MaterialTheme.typography.bodySmall)
         }
@@ -240,7 +241,7 @@ private fun Home(c: Controller) {
                 Text(if (s.stopping) "Stopping after this game" else "Stop after this game")
             }
             // The pages behind the cog are not about this game.
-            if (page !in APP_PAGES) Button(
+            if (page !in APP_PAGES && (s.welcomed || s.folderName != null)) Button(
                 onClick = {
                     if (Build.VERSION.SDK_INT >= 33 && askNotifications) {
                         askNotifications = false

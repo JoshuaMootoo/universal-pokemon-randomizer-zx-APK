@@ -59,11 +59,20 @@ internal fun UprzxTheme(s: UiState, content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun AppSettingsPage(s: UiState, c: Controller, modifier: Modifier, home: () -> Unit, go: (String) -> Unit) {
+internal fun AppSettingsPage(s: UiState, c: Controller, idle: Boolean, modifier: Modifier, home: () -> Unit,
+                             chooseFolder: () -> Unit, go: (String) -> Unit) {
     val phoneDark = isSystemInDarkTheme()
     Column(modifier) {
         PageTitle(APP_SETTINGS, home)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Section("Output folder") {
+                    Text(s.folderName ?: "Not chosen yet")
+                    Button(chooseFolder, Modifier.fillMaxWidth(), enabled = idle) {
+                        Text(if (s.folderName == null) "Choose folder" else "Change folder")
+                    }
+                }
+            }
             item {
                 Section("Randomizing") {
                     PickButton(NAMES, { go(NAMES) }, Modifier.fillMaxWidth())

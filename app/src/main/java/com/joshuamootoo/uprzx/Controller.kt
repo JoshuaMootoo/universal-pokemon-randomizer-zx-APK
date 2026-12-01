@@ -85,6 +85,8 @@ data class UiState(
     val options: List<OptionModel.Section> = emptyList(),
     val limit: LimitUi? = null,
     val folderName: String? = null,
+    /** False until the first start's folder question has been answered or skipped. */
+    val welcomed: Boolean = true,
     val warnings: List<String> = emptyList(),
     val result: ResultUi? = null,
     val error: ErrorUi? = null,
@@ -108,7 +110,7 @@ class Controller(private val app: Application) {
     private val _state = MutableStateFlow(UiState(theme = prefs.getString("theme", null),
         brightness = Brightness.entries.firstOrNull { it.name == prefs.getString("brightness", null) } ?: Brightness.AUTO,
         outputKind = OutputKind.entries.firstOrNull { it.name == prefs.getString("outputKind", null) } ?: OutputKind.FILE,
-        unload = prefs.getBoolean("unload", false), batch = BatchSettings().let { d -> BatchSettings(
+        welcomed = prefs.getBoolean("welcomed", false), unload = prefs.getBoolean("unload", false), batch = BatchSettings().let { d -> BatchSettings(
             prefs.getBoolean("batch.enabled", d.enabled), prefs.getBoolean("batch.logs", d.logs), prefs.getBoolean("batch.advance", d.advance),
             prefs.getInt("batch.count", d.count), prefs.getInt("batch.start", d.start), prefs.getString("batch.prefix", d.prefix)!!) }))
     val names = NamesDraft()
@@ -212,6 +214,11 @@ class Controller(private val app: Application) {
     fun setBrightness(b: Brightness) {
         prefs.edit().putString("brightness", b.name).apply()
         _state.update { it.copy(brightness = b) }
+    }
+
+    fun welcomeDone() {
+        prefs.edit().putBoolean("welcomed", true).apply()
+        _state.update { it.copy(welcomed = true) }
     }
 
     fun setUnload(on: Boolean) {
@@ -419,6 +426,7 @@ class Controller(private val app: Application) {
         }
         prefs.edit().putString("folder", uri.toString()).apply()
         val name = Saf.displayName(resolver, Saf.folderDocument(uri)) ?: "Chosen folder"
+        welcomeDone()
         _state.update { it.copy(folderName = name) }
     }
 

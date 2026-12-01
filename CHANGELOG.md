@@ -15,7 +15,7 @@ The first release. Randomizes every game the PC version supports, generations 1 
 - Share a randomized game, a preset or settings. Colour themes, light and dark.
 - No ads, no accounts, no internet permission. Free software under the GPLv3.
 
-New since 0.8.0: the whole licence and the credits for other people's work, in App settings, About.
+New since 0.8.0: the output folder is chosen the first time you start the app, and changed in App settings, and App settings, About has the whole licence and the credits for other people's work.
 
 ## 0.8.0 (2026-12-01)
 
