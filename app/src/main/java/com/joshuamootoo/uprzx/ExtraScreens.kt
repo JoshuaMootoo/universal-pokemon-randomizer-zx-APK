@@ -80,7 +80,8 @@ internal fun NamesPage(s: UiState, c: Controller, idle: Boolean, modifier: Modif
             }
             OutlinedTextField(draft.texts[tab].value, { draft.texts[tab].value = it; draft.changed = true },
                 Modifier.fillMaxWidth().heightIn(min = 160.dp), enabled = idle && draft.loaded,
-                label = { Text(Engine.bundle().getString(CustomNames.TITLE_KEYS[tab])) }, minLines = 6, maxLines = 14)
+                label = { Text(Engine.bundle().getString(CustomNames.TITLE_KEYS[tab])) }, minLines = 6, maxLines = 14,
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false)) // names are not dictionary words
             Button({ c.saveNames() }, Modifier.fillMaxWidth(), enabled = idle && draft.changed) { Text("Save names") }
             Section("Names file") {
                 Text("The same customnames.rncn file the PC version uses.", style = MaterialTheme.typography.bodySmall)
@@ -182,7 +183,8 @@ internal fun PresetPage(c: Controller, idle: Boolean, modifier: Modifier, back: 
             }
             Section("Or a seed and settings") {
                 OutlinedTextField(seed, { seed = it }, Modifier.fillMaxWidth(), enabled = idle, singleLine = true, label = { Text("Random seed") })
-                OutlinedTextField(config, { config = it }, Modifier.fillMaxWidth(), enabled = idle, label = { Text("Settings string") }, maxLines = 6)
+                OutlinedTextField(config, { config = it }, Modifier.fillMaxWidth(), enabled = idle, label = { Text("Settings string") }, maxLines = 6,
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false))
                 Button({ c.typedPreset(seed, config, back) }, Modifier.fillMaxWidth(), enabled = idle && seed.isNotBlank() && config.isNotBlank()) {
                     Text("Use this seed")
                 }

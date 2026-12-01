@@ -253,6 +253,8 @@ class AppFlowDeviceTest {
             ?.map { it.split("\t") }?.associate { it[0] to it[2] } ?: emptyMap()
         val roms = roms()
         assumeTrue("SKIPPED: no ROMs pushed", roms.isNotEmpty() && profiles.isNotEmpty())
+        // The test needs the bundled names; the names on this phone are put back at the end.
+        val mine = if (CustomNames.isCustomised()) CustomNames.bytes() else null
         CustomNames.reset()
         val problems = mutableListOf<String>()
         var compared = 0
@@ -295,6 +297,7 @@ class AppFlowDeviceTest {
             problems += "${rom.name}: $t"
             out.listFiles()?.forEach { it.deleteRecursively() }
         }
+        if (mine != null) CustomNames.importFile(mine)
         Log.i("UPRZX-APPFLOW", "presets: $compared compared, ${problems.size} problems")
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }

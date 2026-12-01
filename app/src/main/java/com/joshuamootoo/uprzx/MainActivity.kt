@@ -233,7 +233,8 @@ private fun Home(c: Controller) {
             if (s.canStop) OutlinedButton({ c.stopBatch() }, Modifier.fillMaxWidth(), enabled = !s.stopping) {
                 Text(if (s.stopping) "Stopping after this game" else "Stop after this game")
             }
-            Button(
+            // The pages behind the cog are not about this game.
+            if (page !in APP_PAGES) Button(
                 onClick = {
                     if (Build.VERSION.SDK_INT >= 33 && askNotifications) {
                         askNotifications = false

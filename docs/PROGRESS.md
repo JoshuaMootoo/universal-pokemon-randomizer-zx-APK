@@ -36,6 +36,28 @@ Joshua asked for a download and "what changed" page on GitHub. Ready: `CHANGELOG
 Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APKs and start on the emulator, each installed over the previous one; a file in the app's storage survives the update.
 Open: signing key (Joshua runs `tools/release/new-key.ps1`) and Joshua's OK to publish. NOT VERIFIED: a release APK on Joshua's phone, an upload to GitHub, Android 8.
 
+## Phase 8 — status (2026-12-01)
+Version 0.7.0. No file in `src/` changed. New in `:core`: `Presets`, `CustomNames`. Joshua: preferences go behind the settings cog.
+
+Done: premade seeds (`.rndp` file, or seed and settings string), sharing and saving a preset after a run, settings string copy and load, custom names editor with import and export, batch with a stop button, race check value, "close the game after saving", About page, ROM diagnostics in error reports, accessibility (headings, announced progress, labels on + and -).
+
+Differences from desktop, on purpose:
+- Names warning of a typed premade seed: desktop tests bit 4 of settings byte 16, a wild Pokemon option (the offset is from an older settings layout), so it warns in the wrong cases. The app warns when an option that uses names is on and the names differ. Only a warning; the result is the same.
+- A cut-off `.rndp` or `customnames.rncn` is refused; desktop accepts some and pads the names.
+- `customnames.rncn` is always written with Windows line endings, so the checksum in presets matches a file made on a Windows PC.
+- Batch: a file that exists is not overwritten (Android adds a number). After a stopped batch the starting number moves on by the games made.
+
+Results:
+- `:core:test`: 10 preset and names tests (round trips, layout, every cut-off length, damage, versions). `:app:testDebugUnitTest`: batch settings against the desktop class.
+- PC, other custom names (`--names`, `max` profile, Gen 1-5): desktop reference `baseline-names.tsv`, `:core` 20/20 identical.
+- Emulator, by hand (Emerald): names edited, unsaved-changes question, import, reset; preset saved, app restarted, preset used before the game was open: same ROM (SHA-256); batch of 40, and one stopped after 8 (starting number moved to 8); race mode gives a check value and no log, and refuses batch; game closed after saving; settings string copied and loaded.
+- `tools/device/check-a11y.py` on every page: every control has a label and is at least 48 dp.
+- Emulator (Android 16), `AppFlowDeviceTest`: OK, 6 tests. Red was not pushed; Crystal, Emerald, HeartGold, Black: 51/51 saved files identical, presets 12 of 12 (own `.rndp` and typed seed give the same ROM; other names equal the desktop reference), option model 48/48.
+
+NOT VERIFIED:
+- The app's `.rndp` and `customnames.rncn` opened by the real desktop program, and the other way round (same layout, read by the same engine classes, but the desktop windows were not run).
+- TalkBack by ear. Sharing a preset to another app. Importing settings strings of real older versions.
+
 ## Phase 7 — status (2026-12-01)
 Version 0.6.0. Engine files changed: `Abstract3DSRomHandler`, `Gen6RomHandler`, `Gen7RomHandler` (ENGINE_CHANGES change 7).
 
