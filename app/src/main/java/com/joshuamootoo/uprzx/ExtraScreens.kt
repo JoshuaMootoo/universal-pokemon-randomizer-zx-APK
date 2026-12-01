@@ -37,12 +37,12 @@ val APP_PAGES = setOf(APP_SETTINGS, NAMES, BATCH, ABOUT, PRESET)
 /** Where Back goes. */
 fun parentOf(page: String) = if (page in setOf(NAMES, BATCH, ABOUT)) APP_SETTINGS else ""
 
-/** Back and the page's title, the same on every page. */
+/** The page's title, and Back where the main screen has the cog (Joshua's request), the same on every page. */
 @Composable
 internal fun PageTitle(title: String, back: () -> Unit) =
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         TextButton(back) { Text("Back") }
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
     }
 
 @Composable

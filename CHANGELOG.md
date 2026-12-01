@@ -11,6 +11,7 @@ All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its ow
 - NEW: Batch randomizing, in App settings: several games in one go, with a button to stop between two games.
 - NEW: Copy the options as a settings string, or paste one, on the Saved settings page. Strings from older versions work too.
 - NEW: A preference to close the game and its options after saving, and an About page.
+- CHANGE: The Back button is at the top right of every page, where the cog is on the main screen.
 - CHANGE: Race mode shows how to use the check value, and can copy it. Error reports include the ROM diagnostics the PC version writes.
 - CHANGE: Screen readers announce headings, progress and what the + and - buttons change.
 - FIX: Copying a large game no longer fills the phone's memory.
