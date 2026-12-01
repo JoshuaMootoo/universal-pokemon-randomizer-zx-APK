@@ -8,6 +8,19 @@ package com.joshuamootoo.uprzx
 import uprzx.core.Engine
 
 object Licences {
+    /** The same text for a narrow screen: lines that were only broken to fit 80 columns are joined again. */
+    fun paragraphs(text: String): List<String> = text.split(Regex("
+\s*
+")).map { block ->
+        val lines = block.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        lines.drop(1).fold(lines.firstOrNull() ?: "") { done, line ->
+            val broken = done.substringAfterLast('
+').length >= 50 && !line.startsWith("- ")
+            done + (if (broken) " " else "
+") + line
+        }
+    }
+
     fun text(page: String): String {
         val file = if (page == LICENCE) "LICENSE.txt" else "third-party.txt"
         return Engine::class.java.getResourceAsStream("/uprzx/licences/$file")!!.use { it.readBytes() }.toString(Charsets.UTF_8).replace("\r\n", "\n")
