@@ -4,6 +4,8 @@ An unofficial Android port of the [Universal Pokemon Randomizer ZX](https://gith
 
 This is not made or supported by the Universal Pokemon Randomizer ZX team. Please do not report problems with this app to them. No ROMs are included: use your own.
 
+**Built with AI:** the Android app was written with [Claude Code](https://claude.com/claude-code), Anthropic's AI coding tool, directed by JoshuaMootoo. The app's code, tests and documentation, and the changes to the original engine listed in [docs/ENGINE_CHANGES.md](docs/ENGINE_CHANGES.md), were written by the AI. The randomizer engine itself is the work of the people credited [below](#credits-and-licence). What has been tested, and what has not, is in [docs/PROGRESS.md](docs/PROGRESS.md).
+
 # Install
 
 1. On your phone, open the [releases page](https://github.com/JoshuaMootoo/universal-pokemon-randomizer-zx-APK/releases) and download the `.apk` of the newest version.
