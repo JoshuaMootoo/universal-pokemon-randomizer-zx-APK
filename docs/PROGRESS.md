@@ -65,10 +65,12 @@ Results:
 | Ultra Sun | 4096 | 11634 | 13824 | 133 | 242 | 88 |
 | Ultra Moon | 4096 | 11654 | 13824 | 143 | 231 | 116 |
 
+**Joshua's own run (2026-12-01, phone, 0.6.0):** Sun as full game, Joshua's own options, random seed 264104177284290. SHA-256 9c7a6ba5... equals the reference desktop engine run on the PC with the same settings and seed. Joshua: "i tried pokemon sun and it loads in emulator".
+
 A mistake, repaired: the LayeredFS reference run overwrote `baseline.tsv` (the PowerShell script ignored the label variable). It was restored from git, unchanged, before anything was compared with it; the runner now refuses `--directory` and `--update` into `baseline.tsv` or `core.tsv`.
 
 NOT VERIFIED:
-- Booting any randomized 3DS game, full game or LayeredFS (Joshua).
+- Booting the other seven 3DS games, and any LayeredFS output. How far Sun was played was not reported.
 - A real game update: Joshua has none on the PC. The stand-in is a randomized X under the update's title ID.
 - A real encrypted ROM and a real `.cia` game: only synthetic ones were tried.
 - The 3DS screens on Joshua's phone; the app being left while it copies a 4 GB game (copying is not in the foreground service); an output folder on an SD card or cloud.
