@@ -1,0 +1,34 @@
+# Changelog (Android app)
+
+Every version of UPR ZX for Android (unofficial), newest first. Downloads are on the [releases page](https://github.com/JoshuaMootoo/universal-pokemon-randomizer-zx-APK/releases).
+
+All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
+
+## 0.4.0 (2026-12-01)
+
+- NEW: Saved settings. Keep your settings inside the app, in a separate list for each game. Save, load, rename and delete them.
+- NEW: Import a settings file (`.rnqs`) into the list, export one to a file, or share one with another app.
+- NOTE: Uninstalling the app deletes the saved settings. Export the ones you want to keep.
+
+## 0.3.1 (2026-12-01)
+
+- CHANGE: Selector buttons are filled in, so it is clear they can be tapped.
+- CHANGE: The three Additional Pokemon counters are sliders.
+
+## 0.3.0 (2026-12-01)
+
+- NEW: Options screens. Every option of the desktop program for these games can be set in the app, with the same rules about which options are available for which game.
+- NEW: Search for an option, read its explanation ("?"), and reset everything.
+- NEW: Limit Pokemon.
+- NEW: Save the current settings as a settings file (`.rnqs`).
+- DIFFERENCE FROM DESKTOP: In Yellow, the desktop program stops part-way when it loads a settings file whose third starter is set. The app ignores the third starter and loads the rest.
+
+## 0.2.0 (2026-12-01)
+
+First version that randomizes a game and saves it.
+
+- NEW: Generations 1 to 5 (Game Boy, Game Boy Color, Game Boy Advance and DS).
+- NEW: Pick a ROM, a settings file (`.rnqs`) made with the desktop program, and a seed. The randomized ROM and its log are saved to a folder you choose, and existing files are never overwritten.
+- NEW: The saved ROM is read back and checked. If something goes wrong, no half-written file is left behind.
+- NEW: Randomizing goes on when you leave the app.
+- NOT SUPPORTED: 3DS games (generations 6 and 7).

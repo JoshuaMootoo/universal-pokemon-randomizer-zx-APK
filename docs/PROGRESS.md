@@ -31,6 +31,11 @@
 
 ## Phase 0 — cloud session results
 
+## Releases page - status (2026-12-01)
+Joshua asked for a download and "what changed" page on GitHub. Ready: `CHANGELOG.md`, README install section, `tools/release/` (build from a commit, sign, check, draft release). Every new version needs a `CHANGELOG.md` section.
+Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APKs and start on the emulator, each installed over the previous one; a file in the app's storage survives the update.
+Open: signing key (Joshua runs `tools/release/new-key.ps1`) and Joshua's OK to publish. NOT VERIFIED: a release APK on Joshua's phone, an upload to GitHub, Android 8.
+
 ## Phase 5 — status (2026-12-01)
 Started on Joshua's "ok it worked" (Phase 4 boot check). Built and tested on an emulator and on Joshua's phone; Joshua: "it works" (0.4.0).
 

@@ -1,3 +1,37 @@
+# UPR ZX for Android (unofficial)
+
+An unofficial Android port of the [Universal Pokemon Randomizer ZX](https://github.com/Ajarmar/universal-pokemon-randomizer-zx) v4.6.1. It randomizes Pokemon games of generations 1 to 5 on your phone, and gives the same result as the desktop program for the same game, settings and seed.
+
+This is not made or supported by the Universal Pokemon Randomizer ZX team. Please do not report problems with this app to them. No ROMs are included: use your own.
+
+# Install
+
+1. On your phone, open the [releases page](https://github.com/JoshuaMootoo/universal-pokemon-randomizer-zx-APK/releases) and download the `.apk` of the newest version.
+2. Open the downloaded file. Android asks you once to allow installs from the browser or file app you used ("Install unknown apps"). Allow it, go back, and tap **Install**.
+3. Open **UPR ZX for Android (unofficial)** and pick your ROM.
+
+You need Android 8.0 or newer. 3DS games (generations 6 and 7) are not supported yet.
+
+# Update
+
+Download the newer `.apk` and open it. It installs over the old version and keeps your saved settings. The app never goes online, so it cannot tell you about updates: check the [releases page](https://github.com/JoshuaMootoo/universal-pokemon-randomizer-zx-APK/releases).
+
+Going back to an older version means uninstalling first, which deletes the settings saved in the app. Export the ones you want to keep.
+
+[**What changed in each version: CHANGELOG**](CHANGELOG.md)
+
+# Credits and licence
+
+The randomizer is the work of Ajarmar, with significant contributions from darkeye and cleartonic, and is based on the Universal Pokemon Randomizer by Dabomstew. Thanks to all of its contributors.
+
+This app is free software under the [GPLv3](LICENSE.txt), like the original. Changes made to the original code are listed in [docs/ENGINE_CHANGES.md](docs/ENGINE_CHANGES.md).
+
+---
+
+# Original README (desktop program)
+
+Everything below is from the original project and is about the desktop program.
+
 Universal Pokemon Randomizer ZX by Ajarmar
 
 With significant contributions from darkeye, cleartonic
