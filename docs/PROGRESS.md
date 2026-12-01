@@ -1,7 +1,7 @@
 # Progress
 
-**Current phase:** 4 — first usable app (Gen 1 to 5), not started. Phase 3 is done (go decision by Joshua, 2026-11-30)
-**Last updated:** 2026-11-30
+**Current phase:** 4 — first usable app (Gen 1 to 5): built and tested on an emulator, waiting for the phone run and for Joshua to boot one output. Phase 3 is done (go decision by Joshua, 2026-11-30)
+**Last updated:** 2026-12-01
 **Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
 
@@ -30,6 +30,28 @@
 | Emulator | 36.4.10, AVD `Pixel_9a`; system images up to API 36 | API 37 and API 26 images needed later (Phase 3/7.2) |
 
 ## Phase 0 — cloud session results
+
+## Phase 4 — status (2026-12-01)
+Joshua started Phase 4 (2026-11-30). Scope: Gen 1 to 5; settings come from a `.rnqs` saved on the PC (options screen is Phase 5). No engine or `:core` file changed.
+
+Done:
+- `RomJob` (load settings, desktop tweak and visibility rules, desktop pre-save checks, randomize, save, read back and compare SHA-256, delete everything on failure), `Controller` (state, single engine thread), `RandomizeService` (foreground service, type dataSync), `SafFiles` (system folder picker), `MainActivity` (screen), `Names` (pure helpers). `SpikeMetrics` moved to the tests.
+- Output: `<ROM name> randomized <seed>.<ext>` and `.log` next to it; existing files are never overwritten. Race mode saves no log (as desktop). 3DS files are refused before copying. Error reports are shareable and have paths removed.
+- A run that Android kills is detected at the next start: its partial files are deleted and the app says so.
+- The app applies the desktop visibility rules to every settings file; the reference does so for max profiles only. No case ended up with different settings.
+- Random Every Level on Gen 1-2 is passed to the engine, as desktop does when such a file is loaded (an engine failure saves nothing).
+
+Results (Joshua's PC, 2026-12-01):
+- `:app:testDebugUnitTest`: 8 tests, 0 failures. `:core:test` passes.
+- **Emulator (Pixel 9a AVD, Android 16, x86_64, 576 MB heap limit), `AppFlowDeviceTest`: OK, 3 tests; 254/254 cases identical to `baseline.tsv`** (all 20 Gen 1-5 ROMs, all profiles; the 6 N/A reference cases are skipped). Also: failed ROM save, failed read-back and failed log save leave no files; bad `.rnqs` files are rejected.
+- Screens driven on the emulator with the real pickers: Emerald and HeartGold (`typical`, seed 1234567890) saved files match the reference; a second run with the same name got "(1)"; rotating and leaving the app mid-run; 3DS, ZIP and junk files give the right message; process killed while saving HeartGold: partial file removed at next start, finished files kept.
+- APK permissions (aapt2): FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC, POST_NOTIFICATIONS, plus AndroidX's internal one. No INTERNET.
+
+NOT VERIFIED:
+- Anything from Phase 4 on Joshua's phone (not plugged in): run `AppFlowDeviceTest` there.
+- Booting an output in an emulator or on hardware (Joshua).
+- Android 8 (API 26, minSdk) and Android 17. `check-android-api.py` was not re-run (no android-26 platform on this PC; `core.jar` sources are unchanged since it passed).
+- Output folders on cloud storage or an SD card; a `.rnqs` saved by the real desktop GUI (the tests write theirs with the engine); dark mode, unfolded layout, low free space.
 
 ## Phase 3 — status (2026-11-30)
 Joshua approved Phase 3 (2026-11-30). **Done: Joshua's decision is go (2026-11-30).** Not tested on the phone: the games listed under "Not run on the phone yet".
@@ -168,4 +190,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Phase 4: first usable app, Gen 1 to 5. Start when Joshua says so. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
+Finish Phase 4: run `AppFlowDeviceTest` on Joshua's phone when it is plugged in, and Joshua boots one saved ROM. Then Phase 5 (full options UI), after his approval. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
