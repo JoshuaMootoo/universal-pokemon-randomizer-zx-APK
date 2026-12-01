@@ -44,8 +44,11 @@ Results (Joshua's PC, 2026-12-01):
 - Emulator, by hand: set options (wild random, catch rate slider, custom starter), saved the `.rnqs`, randomized Emerald with seed 4242: output SHA-256 equals the desktop reference engine given that `.rnqs`. A second run gives the same file. Rotation keeps the page. Reset, search, Limit Pokemon dialog, Black's `.rnqs` loaded on Emerald, damaged `.rnqs` refused.
 - Difference from desktop, on purpose: Yellow. Desktop stops half-way when loading a settings file whose third starter is set (7 of the 12 profiles); the app ignores the third starter and loads the rest.
 
+0.3.1 (Joshua's requests): filled selector buttons, sliders for the three Additional Pokemon counters only. Joshua used 0.3.0 and 0.3.1 on the phone: "It works", "ok it works".
+0.4.0 (Joshua's request): saved settings per game inside the app (`SettingsStore`, `filesDir/settings/<game name>/<name>.rnqs`; 8 unit tests). Save, load, rename, delete, import (an imported file joins the list), export to a file, share through `FileProvider` (cache copy, no permission). Keyed on the ROM name. Deleted on uninstall; the screen says so. Settings loaded from a list are not carried to another ROM. Driven on the emulator: all of these, app restart and game switching, except actually sending a share to another app.
+
 NOT VERIFIED:
-- Everything in Phase 5 on Joshua's phone. `savedFilesMatchTheDesktopReference` (254 cases) was not re-run after `RomJob.prepare` was split.
+- 0.4.0 and the automated tests on Joshua's phone (Joshua used the 0.3.x screens there). `savedFilesMatchTheDesktopReference` (254 cases) was not re-run after `RomJob.prepare` was split.
 - A `.rnqs` saved by the app opened in the desktop program by hand (the engine reads it; the window was not opened).
 - Compose UI tests (none written), TalkBack, unfolded layout, dark mode.
 
@@ -211,4 +214,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Finish Phase 5: install 0.3.0 on the phone, run `AppFlowDeviceTest` there, Joshua tries the option pages. Then stop for his approval. Phase 6 (DS) is mostly covered already (Gen 4-5 pass in Phases 4 and 5), so agree with Joshua what is left of it. Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
+Finish Phase 5: install 0.4.0 on the phone, run `AppFlowDeviceTest` there, Joshua tries the option pages. Then stop for his approval. Phase 6 (DS) is mostly covered already (Gen 4-5 pass in Phases 4 and 5), so agree with Joshua what is left of it. Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB. Ultra Sun and Ultra Moon need a memory fix in Phase 7.

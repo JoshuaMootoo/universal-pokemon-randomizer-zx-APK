@@ -15,6 +15,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.StatFs
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.dabomstew.pkrandom.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +57,10 @@ data class UiState(
     /** The settings file loaded last, and whether options were changed since. */
     val settingsName: String? = null,
     val optionsChanged: Boolean = false,
+    /** Settings saved in the app for the open game. */
+    val saved: List<String> = emptyList(),
+    /** A file ready for Android's share sheet; the screen opens it and calls shareOpened. */
+    val share: Uri? = null,
     val options: List<OptionModel.Section> = emptyList(),
     val limit: LimitUi? = null,
     val folderName: String? = null,
@@ -74,6 +79,7 @@ class Controller(private val app: Application) {
     private val romDir = File(workDir, "rom")
     private val outDir = File(workDir, "out")
     private val settingsFile = File(workDir, "settings.rnqs")
+    private val store = SettingsStore(File(app.filesDir, "settings"))
     private val marker = File(app.noBackupFilesDir, "job.running")
     private val prefs = app.getSharedPreferences("app", Context.MODE_PRIVATE)
     private val resolver get() = app.contentResolver
@@ -82,6 +88,9 @@ class Controller(private val app: Application) {
     private var romFile: File? = null
     private var loaded: LoadedRom? = null
     private var model: OptionModel? = null
+    /** The settings on screen came from this game's saved list, so they are not carried over to another ROM. */
+    private var fromList = false
+    private var importPending = false
     private var pendingSeed: Long? = null
     private var outOfMemory = false
 
@@ -177,6 +186,12 @@ class Controller(private val app: Application) {
         romFile = null
         _state.update { it.copy(rom = null, warnings = emptyList(), result = null, options = emptyList(), limit = null) }
         model = null
+        if (fromList) {
+            settingsFile.delete()
+            fromList = false
+            _state.update { it.copy(settingsName = null) }
+        }
+        _state.update { it.copy(saved = emptyList()) }
         romDir.listFiles()?.forEach { it.delete() }
         val size = try {
             resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
@@ -215,6 +230,7 @@ class Controller(private val app: Application) {
             file.delete()
             throw t
         }
+        refreshSaved()
         // A settings file chosen before this ROM is applied to it.
         if (_state.value.settingsName != null) applySettings()
     }
@@ -230,11 +246,15 @@ class Controller(private val app: Application) {
             candidate.delete()
         }
         _state.update { it.copy(settingsName = display, result = null, warnings = emptyList()) }
+        fromList = false
+        importPending = true
         if (romFile != null) applySettings()
     }
 
     /** Back to nothing randomized, as right after opening the ROM. */
     fun resetOptions() = submit("Resetting the options", "The options could not be reset.") {
+        fromList = false
+        importPending = false
         settingsFile.delete()
         model?.reset()
         publish(changed = false)
@@ -249,12 +269,99 @@ class Controller(private val app: Application) {
             currentModel(rom).load(settings)
         } catch (e: RuntimeException) {
             settingsFile.delete()
+            importPending = false
+            fromList = false
             _state.update { it.copy(settingsName = null) }
             publish(changed = false)
             throw AppException("This settings file does not fit this game, so it was not loaded.", e)
         }
         publish(changed = false)
         _state.update { it.copy(warnings = warnings) }
+        if (importPending) { // an imported file that fits this game joins its list
+            importPending = false
+            val name = store.add(game(), (_state.value.settingsName ?: "").removeSuffix(".rnqs"), settingsFile)
+            fromList = true
+            refreshSaved()
+            _state.update { it.copy(settingsName = name) }
+        }
+    }
+
+    /** The game a saved list belongs to: its name, so a list survives a different copy or revision of the same ROM. */
+    private fun game(): String = _state.value.rom?.name ?: throw AppException("Choose a ROM first.")
+
+    private fun refreshSaved() {
+        val names = _state.value.rom?.let { store.list(it.name) } ?: emptyList()
+        _state.update { it.copy(saved = names) }
+    }
+
+    fun loadSaved(name: String) = submit("Loading the settings", "The saved settings could not be loaded.") {
+        val file = store.get(game(), name)
+        RomJob.readSettings(file)
+        file.copyTo(settingsFile, overwrite = true)
+        importPending = false
+        fromList = true
+        _state.update { it.copy(settingsName = name, result = null, warnings = emptyList()) }
+        applySettings()
+    }
+
+    fun saveToList(name: String) = submit("Saving the settings", "The settings could not be saved.") {
+        val m = model ?: throw AppException("Choose a ROM first.")
+        val temp = File(outDir, "save.rnqs")
+        try {
+            Engine.writeSettings(m.settings(), temp)
+            RomJob.readSettings(temp)
+            val saved = store.put(game(), name, temp)
+            temp.copyTo(settingsFile, overwrite = true)
+            fromList = true
+            importPending = false
+            refreshSaved()
+            _state.update { it.copy(settingsName = saved, optionsChanged = false) }
+        } finally {
+            temp.delete()
+        }
+    }
+
+    fun renameSaved(from: String, to: String) = submit("Renaming", "The saved settings could not be renamed.") {
+        val name = store.rename(game(), from, to)
+        refreshSaved()
+        if (fromList && _state.value.settingsName == from) _state.update { it.copy(settingsName = name) }
+    }
+
+    /** Removes it from the list. Options already loaded from it stay on screen. */
+    fun deleteSaved(name: String) = submit("Deleting", "The saved settings could not be deleted.") {
+        store.delete(game(), name)
+        refreshSaved()
+        if (fromList && _state.value.settingsName == name) {
+            settingsFile.delete()
+            fromList = false
+            _state.update { it.copy(settingsName = null, optionsChanged = true) }
+        }
+    }
+
+    fun exportSaved(name: String, uri: Uri) = submit("Exporting", "The settings could not be exported.") {
+        val doc = export(store.get(game(), name), uri)
+        _state.update { it.copy(notice = "Exported $name to ${doc.name}.") }
+    }
+
+    /** Hands a copy to Android's share sheet (cache folder only, through FileProvider). */
+    fun shareSaved(name: String) = submit("Preparing to share", "The settings could not be shared.") {
+        val dir = File(app.cacheDir, "share").apply { deleteRecursively(); mkdirs() }
+        val copy = store.get(game(), name).copyTo(File(dir, SettingsStore.exportName(name)), overwrite = true)
+        _state.update { it.copy(share = FileProvider.getUriForFile(app, app.packageName + ".share", copy)) }
+    }
+
+    fun shareOpened() = _state.update { it.copy(share = null) }
+
+    private fun export(file: File, uri: Uri): SafDoc {
+        val doc = SafDoc(resolver, uri, Saf.displayName(resolver, uri) ?: "settings.rnqs")
+        try {
+            val sha = file.inputStream().use { input -> doc.openOutput().use { Streams.copyHashing(input, it) } }
+            if (doc.openInput().use { Streams.sha256(it) } != sha) throw IOException("the exported file is damaged")
+        } catch (e: Exception) {
+            try { doc.delete() } catch (_: Exception) { }
+            throw e
+        }
+        return doc
     }
 
     private fun ensureLoaded(): LoadedRom = loaded ?: Engine.load(romFile!!).also { loaded = it }
@@ -297,25 +404,6 @@ class Controller(private val app: Application) {
     fun tapOption(id: String) = edit { it.tap(id) }
     fun setOption(id: String, value: Int) = edit { it.set(id, value) }
     fun setLimit(bits: Int) = edit { it.setLimit(bits) }
-
-    /** Saves the options as a .rnqs the PC version can open. */
-    fun saveSettings(uri: Uri) = submit("Saving the settings", "The settings could not be saved.") {
-        val m = model ?: throw AppException("Choose a ROM first.")
-        val temp = File(outDir, "save.rnqs")
-        try {
-            Engine.writeSettings(m.settings(), temp)
-            val doc = SafDoc(resolver, uri, Saf.displayName(resolver, uri) ?: "settings.rnqs")
-            val sha = temp.inputStream().use { input -> doc.openOutput().use { Streams.copyHashing(input, it) } }
-            if (doc.openInput().use { Streams.sha256(it) } != sha) throw AppException("The saved settings file is damaged. Save it again.")
-            temp.copyTo(settingsFile, overwrite = true)
-            _state.update { it.copy(settingsName = doc.name, optionsChanged = false, notice = "Settings saved to ${doc.name}.") }
-        } catch (e: Exception) {
-            if (e !is AppException) try { SafDoc(resolver, uri, "").delete() } catch (_: Exception) { }
-            throw e
-        } finally {
-            temp.delete()
-        }
-    }
 
     /** Called from the screen. The work runs inside a foreground service, so Android keeps it alive in the background. */
     fun startJob(context: Context, seed: Long?) {

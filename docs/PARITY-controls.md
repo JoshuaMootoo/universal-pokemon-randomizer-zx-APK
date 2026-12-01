@@ -15,8 +15,8 @@ Every control in `NewRandomizerGUI.form`. "done" means it is in the Android opti
 | `openROMButton` | JButton | window | done (Choose ROM) |
 | `randomizeSaveButton` | JButton | window | done (Randomize and save) |
 | `premadeSeedButton` | JButton | window | todo (Phase 8) |
-| `loadSettingsButton` | JButton | window | done (Choose settings file) |
-| `saveSettingsButton` | JButton | window | done (Save settings) |
+| `loadSettingsButton` | JButton | window | done (Import a settings file) |
+| `saveSettingsButton` | JButton | window | done (Save, then Export) |
 | `settingsButton` | JButton | window | todo (Phase 8, its menu entries) |
 | `versionLabel` | JLabel | window | not applicable (a label: the app writes its own text) |
 | `wikiLinkLabel` | JLabel | window | not applicable (a label: the app writes its own text) |

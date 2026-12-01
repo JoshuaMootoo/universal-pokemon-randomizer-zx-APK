@@ -58,8 +58,14 @@ private fun Home(c: Controller) {
     // The job runs whether or not notifications are allowed; without them only the progress line is missing.
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { start() }
 
-    val saveSettings = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
-        if (it != null) c.saveSettings(it)
+    var saving by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(s.share) {
+        val uri = s.share ?: return@LaunchedEffect
+        c.shareOpened()
+        val send = Intent(Intent.ACTION_SEND).setType("application/octet-stream").putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = android.content.ClipData.newRawUri("", uri)
+        context.startActivity(Intent.createChooser(send, "Share settings"))
     }
     /** "" = home, otherwise the title of the options section on screen. */
     var page by rememberSaveable { mutableStateOf("") }
@@ -67,7 +73,9 @@ private fun Home(c: Controller) {
     BackHandler(page.isNotEmpty()) { page = "" }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        if (page.isNotEmpty() && s.options.isNotEmpty()) OptionsPage(page, s, c, idle, Modifier.weight(1f)) { page = it } else Column(
+        if (page == SAVED && s.options.isNotEmpty()) SavedSettingsPage(s, c, idle, Modifier.weight(1f),
+            { pickSettings.launch(arrayOf("*/*")) }) { page = "" }
+        else if (page.isNotEmpty() && s.options.isNotEmpty()) OptionsPage(page, s, c, idle, Modifier.weight(1f)) { page = it } else Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -107,12 +115,14 @@ private fun Home(c: Controller) {
                 Text(when {
                     s.settingsName != null -> s.settingsName + if (s.optionsChanged) " (changed)" else ""
                     s.optionsChanged -> "Your own options"
-                    else -> "Nothing will be randomized yet. Set the options below, or load a .rnqs settings file."
+                    else -> "Nothing will be randomized yet. Set the options below, or load saved settings."
                 })
                 s.warnings.forEach { Warning(it) }
-                Button({ pickSettings.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Load settings file") }
+                if (s.options.isEmpty()) Button({ pickSettings.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) {
+                    Text("Import a settings file")
+                } else PickButton("Saved settings (${s.saved.size})", { page = SAVED }, Modifier.fillMaxWidth(), idle)
                 if (s.options.isNotEmpty()) Row {
-                    TextButton({ saveSettings.launch((s.rom?.name ?: "settings") + ".rnqs") }, enabled = idle) { Text("Save settings") }
+                    TextButton({ saving = true }, enabled = idle) { Text("Save") }
                     TextButton({ c.resetOptions() }, enabled = idle) { Text("Reset options") }
                 }
             }
@@ -154,6 +164,8 @@ private fun Home(c: Controller) {
             ) { Text("Randomize and save") }
         }
     }
+
+    if (saving) SaveDialog(s, { saving = false }) { saving = false; c.saveToList(it) }
 
     s.error?.let { e ->
         var details by remember(e) { mutableStateOf(false) }
