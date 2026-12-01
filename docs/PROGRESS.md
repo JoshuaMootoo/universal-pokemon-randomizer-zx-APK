@@ -50,7 +50,9 @@ Results:
 
 A slip: commit 1170528 did not compile and was on `master` for a few minutes (fixed in 27e6f73).
 
-NOT VERIFIED: the signed APK on Joshua's phone; a download from the releases page; running on Android 8 itself.
+Joshua's phone (2026-12-01 23:46): Joshua uninstalled the test version; the signed 1.0.0 installs cleanly, and the installed APK has the SHA-256 above. Joshua's smoke test is next.
+
+NOT VERIFIED: a download from the releases page; running on Android 8 itself.
 
 ## Phase 8 — status (2026-12-01)
 0.8.0 (Joshua, after Phase 8: "could there also be an option to share a randomised rom"): Share button for the saved game (the file in the output folder itself, read permission only, nothing copied). Not for LayeredFS folders or batches. Emulator: the share sheet shows the file, Android grants the chosen app (Quick Share) read access to exactly that file, and a deleted file gives a message. NOT VERIFIED: another app or device actually receiving the file; `AppFlowDeviceTest` was not rerun.
