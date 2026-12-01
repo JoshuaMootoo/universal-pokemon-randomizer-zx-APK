@@ -2,7 +2,13 @@
 <!-- No INTERNET permission, ever (BUILD_SPEC hard rule 4). Backups off: ROM copies must never be backed up. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- The randomize job runs in a foreground service with a notification (local file processing only). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
+        android:name=".UprzxApp"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:largeHeap="true"
@@ -17,6 +23,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".RandomizeService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 
 </manifest>

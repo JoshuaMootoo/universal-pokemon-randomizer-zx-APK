@@ -1,233 +1,173 @@
 /*
- * Phase 3 feasibility spike screen (BUILD_SPEC 8, Phase 3): load a ROM, apply a .rnqs (or unchanged settings)
- * with a seed, randomize, show hash, time and memory. Not the real app UI (that starts in Phase 4).
+ * Phase 4 screen (BUILD_SPEC 8): ROM, settings file, seed, output folder, randomize.
  * Part of "UPR ZX for Android (unofficial)", GPLv3, built on "Universal Pokemon Randomizer ZX"
  * by Dabomstew, Ajarmar and contributors.
  */
 package com.joshuamootoo.uprzx
 
-import android.graphics.Bitmap
-import android.net.Uri
+import android.Manifest
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
-import android.os.StatFs
-import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.dabomstew.pkrandom.Settings
-import com.dabomstew.pkrandom.pokemon.ExpCurve
-import uprzx.core.Engine
-import uprzx.core.EngineException
-import uprzx.core.LoadedRom
-import uprzx.core.ProgressListener
-import java.io.File
-import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
-
-    /** BUILD_SPEC 5.2: one engine job at a time, on one dedicated thread. */
-    private val engineThread = Executors.newSingleThreadExecutor { r -> Thread(r, "uprzx-engine") }
-
-    private val status = mutableStateOf("Starting engine...")
-    private val romText = mutableStateOf("")
-    private val mascot = mutableStateOf<Bitmap?>(null)
-    private val settingsText = mutableStateOf("Settings: unchanged (no .rnqs picked)")
-    private val result = mutableStateOf("")
-    private val busy = mutableStateOf(true)
-
-    private val engineRoot by lazy { File(noBackupFilesDir, "engine") }
-    private val workDir by lazy { File(noBackupFilesDir, "work").apply { mkdirs() } }
-    private var romFile: File? = null
-    private var rnqsFile: File? = null
-    private var loaded: LoadedRom? = null
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        engineThread.execute {
-            val msg = try {
-                Engine.initialize(engineRoot)
-                "Engine ready. Resources and text bundle loaded (" +
-                        Engine.bundle().getString("GUI.unsupportedRom").length + " chars test)."
-            } catch (t: Throwable) {
-                "Engine failed to start: $t"
-            }
-            ui { status.value = msg; busy.value = false }
-        }
-        setContent { MaterialTheme(colorScheme = darkColorScheme()) { Surface { Screen() } } }
-    }
-
-    private fun ui(block: () -> Unit) = runOnUiThread(block)
-
-    @Composable
-    private fun Screen() {
-        var seed by remember { mutableStateOf("1234567890") }
-        val pickRom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) loadRom(uri)
-        }
-        val pickRnqs = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) pickSettings(uri)
-        }
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text("UPR ZX for Android (unofficial) - feasibility spike", style = MaterialTheme.typography.titleMedium)
-            Text(status.value)
-            Button(onClick = { pickRom.launch(arrayOf("*/*")) }, enabled = !busy.value) { Text("Pick ROM") }
-            if (romText.value.isNotEmpty()) Text(romText.value, fontFamily = FontFamily.Monospace)
-            mascot.value?.let {
-                Image(it.asImageBitmap(), contentDescription = "Mascot", filterQuality = FilterQuality.None,
-                    modifier = Modifier.size(144.dp))
-            }
-            Button(onClick = { pickRnqs.launch(arrayOf("*/*")) }, enabled = !busy.value) { Text("Pick settings (.rnqs, optional)") }
-            Text(settingsText.value)
-            OutlinedTextField(seed, { seed = it.filter { c -> c.isDigit() || c == '-' } }, label = { Text("Seed") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-            Button(onClick = { randomize(seed.toLongOrNull() ?: 0L) }, enabled = !busy.value && romFile != null) {
-                Text("Randomize (output is hashed, then deleted)")
-            }
-            if (busy.value) LinearProgressIndicator(Modifier.fillMaxWidth()) // indeterminate: no invented percentages
-            if (result.value.isNotEmpty()) Text(result.value, fontFamily = FontFamily.Monospace)
-        }
-    }
-
-    private fun displayName(uri: Uri): String {
-        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) return c.getString(0) ?: "rom.bin"
-        }
-        return "rom.bin"
-    }
-
-    /** Keeps letters, digits, dot, dash, underscore and the extension (NDSRom/NCCH need one). */
-    private fun sanitise(name: String): String {
-        val clean = name.replace(Regex("[^A-Za-z0-9._-]+"), "_").trim('_')
-        return if (clean.contains('.')) clean else "$clean.bin"
-    }
-
-    private fun copyToWork(uri: Uri, name: String): File {
-        val out = File(workDir, name)
-        contentResolver.openInputStream(uri)!!.use { input -> out.outputStream().use { input.copyTo(it, 1 shl 20) } }
-        return out
-    }
-
-    private fun loadRom(uri: Uri) {
-        busy.value = true
-        status.value = "Copying ROM into app storage..."
-        engineThread.execute {
-            try {
-                closeLoaded()
-                workDir.listFiles()?.forEach { if (it.name != rnqsFile?.name) it.delete() }
-                val name = sanitise(displayName(uri))
-                val size = contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
-                val free = StatFs(workDir.path).availableBytes
-                if (size > 0 && free < 4 * size) {
-                    ui { status.value = "Not enough free space: need about ${SpikeUtil.mb(4 * size)} MB, have ${SpikeUtil.mb(free)} MB" }
-                    return@execute
-                }
-                val file = copyToWork(uri, name)
-                romFile = file
-                ui { status.value = "Loading..." }
-                val rom = Engine.load(file)
-                loaded = rom
-                val i = rom.info()
-                val img = rom.mascot()
-                val bmp = img?.let { Bitmap.createBitmap(it.pixels, it.width, it.height, Bitmap.Config.ARGB_8888) }
-                ui {
-                    romText.value = "${i.name} (${i.code}), Gen ${i.generation}\nSupport: ${i.supportLevel}, " +
-                            "recognised unmodified: ${i.valid}\nSize: ${SpikeUtil.mb(file.length())} MB"
-                    mascot.value = bmp
-                    status.value = "ROM loaded."
-                }
-            } catch (e: EngineException) {
-                ui { status.value = "Could not load (${e.kind}): ${e.message}" }
-            } catch (t: Throwable) {
-                ui { status.value = "Could not load: $t" }
-            } finally {
-                ui { busy.value = false }
+        enableEdgeToEdge()
+        val controller = (application as UprzxApp).controller
+        setContent {
+            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+                Surface(Modifier.fillMaxSize()) { Home(controller) }
             }
         }
-    }
-
-    private fun pickSettings(uri: Uri) {
-        engineThread.execute {
-            try {
-                val f = copyToWork(uri, "settings.rnqs")
-                val s = Engine.readSettings(f)
-                rnqsFile = f
-                ui { settingsText.value = "Settings: ${displayName(uri)}" + if (s.isUpdatedFromOldVersion) " (from an older version)" else "" }
-            } catch (t: Throwable) {
-                ui { settingsText.value = "Could not read settings: $t" }
-            }
-        }
-    }
-
-    private fun closeLoaded() {
-        try { loaded?.close() } catch (_: Throwable) { }
-        loaded = null
-    }
-
-    private fun randomize(seed: Long) {
-        val file = romFile ?: return
-        busy.value = true
-        result.value = ""
-        status.value = "Randomizing and saving..."
-        engineThread.execute {
-            val sampler = MemorySampler(engineRoot)
-            var text: String
-            val start = System.currentTimeMillis()
-            try {
-                // The engine changes its data while randomizing: always start from a fresh load (desktop reinitializeRomHandler).
-                if (loaded == null) loaded = Engine.load(file)
-                val rom = loaded!!
-                val settings = rnqsFile?.let { Engine.readSettings(it) } ?: Settings().apply {
-                    selectedEXPCurve = ExpCurve.MEDIUM_FAST // the GUI's default; romName is set by the facade
-                }
-                val tweak = rom.tweakForRom(settings)
-                val out = File(workDir, "output." + rom.info().defaultExtension)
-                out.delete()
-                sampler.start()
-                val r = rom.randomize(settings, seed, out, false, ProgressListener.NONE)
-                sampler.stop()
-                val seconds = (System.currentTimeMillis() - start) / 1000.0
-                text = "Done in %.1f s\nOutput SHA-256: %s\nOutput size: %d MB\nCheck value: %d\nLog SHA-256 (normalised): %s\n".format(
-                    seconds, SpikeUtil.sha256(out), SpikeUtil.mb(out.length()), r.checkValue,
-                    SpikeUtil.sha256(SpikeUtil.normaliseLog(r.logBytes()))) +
-                        "Peak Java heap: ${SpikeUtil.mb(sampler.peakJavaHeapBytes)} MB (limit ${SpikeUtil.mb(Runtime.getRuntime().maxMemory())} MB)\n" +
-                        "Peak process memory (PSS): ${sampler.peakPssKb / 1024} MB\n" +
-                        "Peak native heap: ${SpikeUtil.mb(sampler.peakNativeHeapBytes)} MB\n" +
-                        "Peak temp files: ${SpikeUtil.mb(sampler.peakWorkDirBytes)} MB\n" +
-                        (if (tweak.isChangedStarter) "Note: a custom starter was changed for this ROM.\n" else "")
-                out.delete()
-            } catch (e: EngineException) {
-                sampler.stop()
-                text = "FAILED (${e.kind}): ${e.message}\nPeak Java heap: ${SpikeUtil.mb(sampler.peakJavaHeapBytes)} MB"
-            } catch (t: Throwable) {
-                sampler.stop()
-                text = "FAILED: $t"
-            } finally {
-                closeLoaded() // also deletes the engine's extracted files
-            }
-            ui { result.value = text; status.value = "Ready."; busy.value = false }
-        }
-    }
-
-    override fun onDestroy() {
-        engineThread.execute { closeLoaded() }
-        engineThread.shutdown()
-        super.onDestroy()
     }
 }
+
+@Composable
+private fun Home(c: Controller) {
+    val s by c.state.collectAsState()
+    val context = LocalContext.current
+    var seedText by rememberSaveable { mutableStateOf("") }
+    var askNotifications by rememberSaveable { mutableStateOf(true) }
+    val seed = Names.parseSeed(seedText)
+    val idle = s.engineReady && s.stage == null
+
+    val pickRom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) c.chooseRom(it) }
+    val pickSettings = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) c.chooseSettings(it) }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) c.chooseFolder(it) }
+    fun start() { (Names.parseSeed(seedText) as? Names.SeedInput.Ok)?.let { c.startJob(context, it.seed) } }
+    // The job runs whether or not notifications are allowed; without them only the progress line is missing.
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { start() }
+
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("UPR ZX for Android (unofficial)", style = MaterialTheme.typography.titleLarge)
+            s.notice?.let { Section("Notice") { Text(it); TextButton({ c.dismissNotice() }) { Text("OK") } } }
+
+            s.result?.let { r ->
+                Section("Saved") {
+                    Text("ROM: ${r.romName}")
+                    Text(r.logName?.let { "Log: $it" } ?: "No log, because race mode is on.")
+                    Text("Folder: ${r.folder}")
+                    Text("Seed: ${r.seed}")
+                    r.checkValue?.let { Text("Race check value: $it") }
+                }
+            }
+
+            Section("ROM") {
+                s.rom?.let { r ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        r.mascot?.let {
+                            Image(it.asImageBitmap(), "A Pokemon from this game", Modifier.size(80.dp), filterQuality = FilterQuality.None)
+                        }
+                        Column {
+                            Text(r.name, style = MaterialTheme.typography.titleMedium)
+                            Text("${r.code}, generation ${r.generation}")
+                            Text("Support: " + if (r.valid) r.support else "Unofficial ROM")
+                        }
+                    }
+                    if (!r.valid) Warning("This does not appear to be a clean, official ROM. You can still randomize it, but you may have problems.")
+                }
+                Button({ pickRom.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) {
+                    Text(if (s.rom == null) "Choose ROM" else "Choose another ROM")
+                }
+            }
+
+            Section("Settings") {
+                Text(s.settingsName ?: "None chosen, so nothing will be randomized. Choose a .rnqs file saved by the PC version.")
+                s.warnings.forEach { Warning(it) }
+                Button({ pickSettings.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Choose settings file") }
+                if (s.settingsName != null) TextButton({ c.clearSettings() }, enabled = idle) { Text("Remove settings file") }
+            }
+
+            Section("Seed") {
+                OutlinedTextField(seedText, { seedText = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = idle,
+                    label = { Text("Leave empty for a random seed") },
+                    isError = seed is Names.SeedInput.Invalid,
+                    supportingText = { if (seed is Names.SeedInput.Invalid) Text("Enter a whole number") })
+            }
+
+            Section("Output folder") {
+                Text(s.folderName ?: "Not chosen yet")
+                Button({ pickFolder.launch(null) }, Modifier.fillMaxWidth(), enabled = idle) {
+                    Text(if (s.folderName == null) "Choose folder" else "Change folder")
+                }
+            }
+
+            Text("Free software under the GPLv3. Built on Universal Pokemon Randomizer ZX by Dabomstew, Ajarmar and contributors.",
+                style = MaterialTheme.typography.bodySmall)
+        }
+
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            s.stage?.let { Text(it); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            Button(
+                onClick = {
+                    if (Build.VERSION.SDK_INT >= 33 && askNotifications) {
+                        askNotifications = false
+                        askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else start()
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                enabled = idle && s.rom != null && s.folderName != null && seed is Names.SeedInput.Ok,
+            ) { Text("Randomize and save") }
+        }
+    }
+
+    s.error?.let { e ->
+        var details by remember(e) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { c.dismissError() },
+            title = { Text("Something went wrong") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(e.message)
+                    if (e.report != null) {
+                        TextButton({ details = !details }) { Text(if (details) "Hide details" else "Show details") }
+                        if (details) Text(e.report, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = { TextButton({ c.dismissError() }) { Text("OK") } },
+            dismissButton = {
+                if (e.report != null) TextButton({
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, e.report)
+                    context.startActivity(Intent.createChooser(send, "Share error report"))
+                }) { Text("Share report") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.labelLarge)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun Warning(text: String) = Text(text, color = MaterialTheme.colorScheme.error)

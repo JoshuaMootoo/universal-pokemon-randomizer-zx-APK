@@ -1,4 +1,4 @@
-// :app - the Android app (BUILD_SPEC 3). Phase 3: a bare feasibility-spike screen plus an on-device golden test.
+// :app - the Android app (BUILD_SPEC 3). Phase 4: first usable app (Gen 1 to 5) plus on-device golden tests.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -17,8 +17,8 @@ android {
         applicationId = "com.joshuamootoo.uprzx"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0-spike (engine 4.6.1)"
+        versionCode = 2
+        versionName = "0.2.0 (engine 4.6.1)"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -39,8 +39,8 @@ android {
     }
 
     sourceSets {
-        // The on-device golden test reuses the desktop GUI visibility rules from the harness.
-        getByName("androidTest").java.directories += "../tools/golden/shared"
+        // Desktop GUI visibility rules, shared with the golden harness: options desktop hides must not reach the engine.
+        getByName("main").java.directories += "../tools/golden/shared"
     }
 }
 
@@ -52,6 +52,8 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
+
+    testImplementation(libs.junit4)
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)

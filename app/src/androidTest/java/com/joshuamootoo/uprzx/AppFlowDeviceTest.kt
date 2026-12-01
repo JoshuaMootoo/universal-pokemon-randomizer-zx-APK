@@ -1,0 +1,156 @@
+/*
+ * Phase 4 on-device test: runs the app's own path (.rnqs file, RomJob, saved ROM and log) on every Gen 1-5 ROM
+ * pushed to the phone and compares with tools/golden/manifests/baseline.tsv.
+ * The reference applies the desktop visibility rules to the max profiles only; the app always applies them. A case
+ * whose settings therefore differ is listed as "not comparable", never as a pass.
+ * Results: files/results/app-flow.tsv and logcat tag UPRZX-APPFLOW. Skipped without ROMs.
+ * Part of "UPR ZX for Android (unofficial)", GPLv3, built on "Universal Pokemon Randomizer ZX"
+ * by Dabomstew, Ajarmar and contributors.
+ */
+package com.joshuamootoo.uprzx
+
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dabomstew.pkrandom.Settings
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import uprzx.core.Engine
+import java.io.File
+import java.io.IOException
+import java.io.OutputStream
+
+@RunWith(AndroidJUnit4::class)
+class AppFlowDeviceTest {
+    private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+    private val base = ctx.getExternalFilesDir(null)!!
+    private val work = File(ctx.noBackupFilesDir, "appflow-work")
+    private val out = File(ctx.noBackupFilesDir, "appflow-out")
+
+    /** A plain folder instead of the system file picker's. */
+    private open inner class DirFolder : OutputFolder {
+        override fun create(name: String): OutputDoc {
+            val f = File(out, name)
+            if (!f.createNewFile()) throw IOException("exists")
+            return doc(f)
+        }
+        open fun doc(f: File): OutputDoc = Doc(f)
+    }
+
+    private open class Doc(val f: File) : OutputDoc {
+        override val name get() = f.name
+        override val key get() = f.path
+        override fun openOutput(): OutputStream = f.outputStream()
+        override fun openInput() = f.inputStream()
+        override fun delete() = f.delete()
+    }
+
+    @Before fun setUp() {
+        Engine.initialize(File(ctx.noBackupFilesDir, "engine"))
+        listOf(work, out).forEach { it.deleteRecursively(); it.mkdirs() }
+    }
+
+    private fun roms() = (File(base, "testroms").listFiles() ?: emptyArray())
+        .filter { it.extension.lowercase() in setOf("gb", "gbc", "gba", "nds") }.sortedBy { it.name }
+
+    @Test fun savedFilesMatchTheDesktopReference() {
+        val roms = roms()
+        val profilesFile = File(base, "golden/profiles.tsv")
+        val baselineFile = File(base, "golden/baseline.tsv")
+        assumeTrue("SKIPPED: no ROMs or reference pushed", roms.isNotEmpty() && profilesFile.isFile && baselineFile.isFile)
+        val rows = baselineFile.readLines().filter { it.isNotEmpty() && !it.startsWith("#") }.map { it.split("\t") }
+        val head = rows[0]
+        fun cell(r: List<String>, n: String) = r[head.indexOf(n)]
+        val reference = rows.drop(1).associateBy { Triple(cell(it, "rom"), cell(it, "profile"), cell(it, "seed")) }
+        val results = File(base, "results").apply { mkdirs() }.resolve("app-flow.tsv")
+        results.writeText("rom\tprofile\tseed\tresult\tdetail\n")
+        var identical = 0
+        val problems = mutableListOf<String>()
+        for (rom in roms) for (p in profilesFile.readLines().filter { it.isNotEmpty() && !it.startsWith("#") }.map { it.split("\t") }) {
+            for (seed in p[1].split(",").map { it.trim() }) {
+                val ref = reference[Triple(rom.name, p[0], seed)] ?: continue
+                if (cell(ref, "status") != "OK") continue
+                var result: String
+                var detail = ""
+                try {
+                    // Through a real .rnqs file, as the app reads it.
+                    val rnqs = File(work, "s.rnqs")
+                    Engine.writeSettings(Settings.fromString(p[2]).apply { romName = "x" }, rnqs)
+                    Engine.load(rom).use { loaded ->
+                        val prepared = RomJob.prepare(rnqs, loaded)
+                        val created = mutableListOf<OutputDoc>()
+                        val r = RomJob.run(loaded, rom.name, prepared, seed.toLong(), work, DirFolder(), {}, { created += it })
+                        val saved = File(out, r.romName)
+                        val sha = saved.inputStream().use { Streams.sha256(it) }
+                        assertEquals("reported hash", sha, r.sha256)
+                        assertEquals("race mode saves no log", r.raceMode, r.logName == null)
+                        r.logName?.let {
+                            val log = File(out, it).readBytes()
+                            assertArrayEquals(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()), log.copyOf(3))
+                            assertArrayEquals(r.logBytes, log.copyOfRange(3, log.size))
+                        }
+                        assertFalse("local output deleted", File(work, "output." + loaded.info().defaultExtension).exists())
+                        if (cell(ref, "settings") != r.settingsString) {
+                            result = "not comparable"
+                            detail = "settings differ from the reference; output same: ${cell(ref, "outputSha256") == sha}"
+                        } else {
+                            val diffs = mutableListOf<String>()
+                            if (cell(ref, "checkValue") != r.checkValue.toString()) diffs += "checkValue"
+                            if (cell(ref, "outputSha256") != sha) diffs += "outputSha256"
+                            if (cell(ref, "logSha256") != SpikeUtil.sha256(SpikeUtil.normaliseLog(r.logBytes))) diffs += "logSha256"
+                            result = if (diffs.isEmpty()) "identical" else "DIFFERENT"
+                            detail = diffs.joinToString(",")
+                            if (diffs.isEmpty()) identical++
+                        }
+                        created.forEach { it.delete() }
+                    }
+                } catch (t: Throwable) {
+                    result = "ERROR"
+                    detail = t.toString().replace('\n', ' ').replace('\t', ' ')
+                    out.listFiles()?.forEach { it.delete() }
+                }
+                if (result == "ERROR" || result == "DIFFERENT") problems += "${rom.name} ${p[0]} $seed: $result $detail"
+                results.appendText("${rom.name}\t${p[0]}\t$seed\t$result\t$detail\n")
+                Log.i("UPRZX-APPFLOW", "${rom.name} | ${p[0]} | $seed | $result | $detail")
+            }
+        }
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
+        assumeTrue("SKIPPED: nothing could be compared", identical > 0)
+    }
+
+    /** Full storage, a lost SD card, a bad write: nothing half-written may stay behind. */
+    @Test fun aFailedSaveLeavesNothingBehind() {
+        val rom = roms().minByOrNull { it.length() }
+        assumeTrue("SKIPPED: no ROMs pushed", rom != null)
+        val breaks = listOf<(File) -> OutputDoc>(
+            { f -> object : Doc(f) { override fun openOutput() = object : OutputStream() {
+                override fun write(b: Int) = throw IOException("disk full")
+            } } },
+            { f -> object : Doc(f) { override fun openInput() = byteArrayOf(1).inputStream().let { java.io.FileInputStream(File(work, "bad").apply { writeBytes(byteArrayOf(1)) }) } } },
+            // The ROM saves, the log fails: the ROM must go too.
+            { f -> if (f.name.endsWith(".log")) object : Doc(f) { override fun openOutput(): OutputStream = throw IOException("gone") } else Doc(f) },
+        )
+        for (b in breaks) Engine.load(rom!!).use { loaded ->
+            val folder = object : DirFolder() { override fun doc(f: File) = b(f) }
+            assertThrows(AppException::class.java) {
+                RomJob.run(loaded, rom.name, RomJob.prepare(null as File?, loaded), 1, work, folder, {}, {})
+            }
+            assertEquals(emptyList<String>(), out.list()!!.toList())
+            assertEquals(emptyList<String>(), work.list()!!.filter { it.startsWith("output") })
+        }
+    }
+
+    @Test fun badSettingsFilesAreRejected() {
+        val f = File(work, "bad.rnqs")
+        val bad = listOf(ByteArray(0), ByteArray(7), ByteArray(64) { 0x7f },
+            java.nio.ByteBuffer.allocate(20).putInt(322).putInt(12).array(),
+            java.nio.ByteBuffer.allocate(20).putInt(400).putInt(12).array())
+        for (b in bad) {
+            f.writeBytes(b)
+            assertThrows(AppException::class.java) { RomJob.readSettings(f) }
+        }
+    }
+}

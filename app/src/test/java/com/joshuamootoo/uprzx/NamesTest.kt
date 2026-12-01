@@ -1,0 +1,72 @@
+/*
+ * Unit tests for the helpers (no ROM, no phone).
+ * Part of "UPR ZX for Android (unofficial)", GPLv3, built on "Universal Pokemon Randomizer ZX"
+ * by Dabomstew, Ajarmar and contributors.
+ */
+package com.joshuamootoo.uprzx
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+
+class NamesTest {
+    @Test fun sanitisedNamesAlwaysHaveAStemAndAnExtension() {
+        assertEquals("Pokemon_-_Red_Version_USA.gb", Names.sanitise("Pokemon - Red Version (USA).gb"))
+        assertEquals("rom.nds", Names.sanitise("ポケモン.nds"))
+        assertEquals("noext.bin", Names.sanitise("noext"))
+        assertEquals("rom.bin", Names.sanitise(""))
+        assertEquals("rom.gba", Names.sanitise(".gba"))
+        assertFalse(Names.sanitise("../../etc/x.gb").contains('/'))
+    }
+
+    @Test fun outputNameKeepsTheReadableName() {
+        assertEquals("Pokémon Red (USA) randomized -5.gb", Names.outputName("Pokémon Red (USA).gb", -5, "gb"))
+        assertEquals("a_b randomized 1.nds", Names.outputName("a/b.nds", 1, "nds"))
+        assertEquals("rom randomized 1.gba", Names.outputName(".gba", 1, "gba"))
+    }
+
+    @Test fun seeds() {
+        assertEquals(Names.SeedInput.Ok(null), Names.parseSeed("  "))
+        assertEquals(Names.SeedInput.Ok(-987654321012345), Names.parseSeed("-987654321012345"))
+        assertEquals(Names.SeedInput.Ok(Long.MAX_VALUE), Names.parseSeed("9223372036854775807"))
+        assertEquals(Names.SeedInput.Invalid, Names.parseSeed("9223372036854775808"))
+        assertEquals(Names.SeedInput.Invalid, Names.parseSeed("12a"))
+    }
+
+    @Test fun detects3DS() {
+        val h = ByteArray(0x104)
+        assertFalse(Names.looksLike3DS("a.nds", h))
+        assertTrue(Names.looksLike3DS("a.CCI", ByteArray(0)))
+        "NCSD".toByteArray().copyInto(h, 0x100)
+        assertTrue(Names.looksLike3DS("a.bin", h))
+        assertFalse(Names.looksLike3DS("a.bin", ByteArray(10)))
+    }
+
+    @Test fun reportsHavePathsRemoved() {
+        assertEquals("x <path> (open failed) <uri> y",
+            Names.scrubPaths("x /data/user/0/com.x/no_backup/work/a.nds (open failed) content://a/b?c y"))
+        assertEquals("<path>", Names.scrubPaths("/storage/emulated/0/x"))
+    }
+
+    @Test fun swingHtmlBecomesPlainText() = assertEquals("a\nb", Names.plain("<html>a<br />b</b>"))
+
+    @Test fun rnqsLength() {
+        fun file(len: Int, payload: Int) = ByteBuffer.allocate(8 + payload).putInt(322).putInt(len).array()
+        assertTrue(Names.rnqsLengthOk(file(10, 10)))
+        assertFalse(Names.rnqsLengthOk(file(11, 10)))
+        assertFalse(Names.rnqsLengthOk(file(-1, 10)))
+        assertFalse(Names.rnqsLengthOk(file(Int.MAX_VALUE, 10)))
+        assertFalse(Names.rnqsLengthOk(ByteArray(7)))
+    }
+
+    @Test fun copyHashes() {
+        val data = ByteArray(3_000_000) { it.toByte() }
+        val out = ByteArrayOutputStream()
+        val h = Streams.copyHashing(data.inputStream(), out)
+        assertArrayEquals(data, out.toByteArray())
+        assertEquals(h, Streams.sha256(data.inputStream()))
+        assertEquals(260, Streams.head(data.inputStream(), 260).size)
+        assertEquals(3, Streams.head(ByteArray(3).inputStream(), 260).size)
+    }
+}

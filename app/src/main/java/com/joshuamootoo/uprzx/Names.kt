@@ -1,0 +1,101 @@
+/*
+ * Pure helpers with no Android dependency, unit tested on the PC (app/src/test).
+ * Part of "UPR ZX for Android (unofficial)", GPLv3, built on "Universal Pokemon Randomizer ZX"
+ * by Dabomstew, Ajarmar and contributors.
+ */
+package com.joshuamootoo.uprzx
+
+import java.io.InputStream
+import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.security.MessageDigest
+
+object Names {
+    /** Safe file name with an extension: NDSRom names its temp folder after the file and needs a '.' (BUILD_SPEC 5.1). */
+    fun sanitise(displayName: String): String {
+        val dot = displayName.lastIndexOf('.')
+        val rawStem = if (dot >= 0) displayName.substring(0, dot) else displayName
+        val rawExt = if (dot >= 0) displayName.substring(dot + 1) else ""
+        val stem = rawStem.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').take(80).ifEmpty { "rom" }
+        val ext = rawExt.replace(Regex("[^A-Za-z0-9]+"), "").take(8).ifEmpty { "bin" }
+        return "$stem.$ext"
+    }
+
+    /** Name for the randomized ROM. Keeps the readable name, drops only characters file systems reject. */
+    fun outputName(romDisplayName: String, seed: Long, extension: String): String {
+        val stem = romDisplayName.substringBeforeLast('.').replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1f]+"), "_")
+            .trim(' ', '.').take(100).ifEmpty { "rom" }
+        return "$stem randomized $seed.$extension"
+    }
+
+    /** Blank = pick a random seed (null in Ok). Any long is accepted, as the engine takes a long. */
+    sealed interface SeedInput {
+        data class Ok(val seed: Long?) : SeedInput
+        data object Invalid : SeedInput
+    }
+
+    fun parseSeed(text: String): SeedInput {
+        val t = text.trim()
+        if (t.isEmpty()) return SeedInput.Ok(null)
+        return t.toLongOrNull()?.let { SeedInput.Ok(it) } ?: SeedInput.Invalid
+    }
+
+    /** 3DS containers carry "NCSD" or "NCCH" at 0x100; .cia has neither there, so the extension counts too. */
+    fun looksLike3DS(displayName: String, header: ByteArray): Boolean {
+        val ext = displayName.substringAfterLast('.', "").lowercase()
+        if (ext in setOf("3ds", "cci", "cxi", "cia", "app")) return true
+        if (header.size < 0x104) return false
+        val magic = String(header, 0x100, 4, Charsets.ISO_8859_1)
+        return magic == "NCSD" || magic == "NCCH"
+    }
+
+    /** Error reports never contain file paths (BUILD_SPEC 6.5). */
+    fun scrubPaths(text: String): String = text
+        .replace(Regex("content://\\S+"), "<uri>")
+        .replace(Regex("(?<![\\w<])/(?:data|storage|sdcard|mnt)/\\S*"), "<path>")
+
+    /** Desktop messages can be Swing HTML. */
+    fun plain(bundleText: String): String = bundleText
+        .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+        .replace(Regex("</?[a-zA-Z][^>]*>"), "").trim()
+
+    /**
+     * A .rnqs is: version (int), length (int), that many bytes. Settings.read allocates "length" bytes unchecked,
+     * so a wrong file could ask for 2 GB; check it first.
+     */
+    fun rnqsLengthOk(bytes: ByteArray): Boolean {
+        if (bytes.size < 8) return false
+        val length = ByteBuffer.wrap(bytes).getInt(4)
+        return length in 1..(bytes.size - 8)
+    }
+}
+
+object Streams {
+    /** Copies everything and returns the SHA-256 of what was read. */
+    fun copyHashing(input: InputStream, output: OutputStream?): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        val buf = ByteArray(1 shl 20)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            md.update(buf, 0, n)
+            output?.write(buf, 0, n)
+        }
+        output?.flush()
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    fun sha256(input: InputStream): String = copyHashing(input, null)
+
+    /** Reads up to n bytes (InputStream.readNBytes is not on older Android). */
+    fun head(input: InputStream, n: Int): ByteArray {
+        val buf = ByteArray(n)
+        var got = 0
+        while (got < n) {
+            val r = input.read(buf, got, n - got)
+            if (r < 0) break
+            got += r
+        }
+        return buf.copyOf(got)
+    }
+}
