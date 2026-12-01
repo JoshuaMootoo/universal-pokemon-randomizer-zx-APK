@@ -52,6 +52,7 @@ Results:
 - PC, other custom names (`--names`, `max` profile, Gen 1-5): desktop reference `baseline-names.tsv`, `:core` 20/20 identical.
 - Emulator, by hand (Emerald): names edited, unsaved-changes question, import, reset; preset saved, app restarted, preset used before the game was open: same ROM (SHA-256); batch of 40, and one stopped after 8 (starting number moved to 8); race mode gives a check value and no log, and refuses batch; game closed after saving; settings string copied and loaded.
 - `tools/device/check-a11y.py` on every page: every control has a label and is at least 48 dp.
+- **Joshua's phone (SM-F976B, Android 17), 0.7.0, 2026-12-01: `AppFlowDeviceTest` OK, 6 tests, on Emerald and on HeartGold** (the LayeredFS test has nothing to do there): 26/26 saved files identical, presets 6/6, option model 24/24. Copies deleted, saved settings (2) still there.
 - Emulator (Android 16), `AppFlowDeviceTest`: OK, 6 tests. Red was not pushed; Crystal, Emerald, HeartGold, Black: 51/51 saved files identical, presets 12 of 12 (own `.rndp` and typed seed give the same ROM; other names equal the desktop reference), option model 48/48.
 
 NOT VERIFIED:
