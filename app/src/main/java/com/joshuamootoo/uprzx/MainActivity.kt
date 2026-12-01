@@ -74,7 +74,7 @@ private fun Home(c: Controller) {
         val send = Intent(Intent.ACTION_SEND).setType("application/octet-stream").putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = android.content.ClipData.newRawUri("", uri)
-        context.startActivity(Intent.createChooser(send, "Share settings"))
+        context.startActivity(Intent.createChooser(send, "Share"))
     }
     /** "" = home, otherwise the title of the options section on screen. */
     var page by rememberSaveable { mutableStateOf("") }
@@ -115,6 +115,11 @@ private fun Home(c: Controller) {
                         Text("Everyone in the race should have the same value. If you are making the race, send it with the preset file.",
                             style = MaterialTheme.typography.bodySmall)
                         TextButton({ copyText(context, "Race check value", it) }) { Text("Copy the check value") }
+                    }
+                    if (r.file != null) {
+                        PickButton("Share this game", { c.shareGame() }, Modifier.fillMaxWidth(), idle)
+                        Text("For moving it to your own devices. To play the same game with other people, share the preset: it contains " +
+                            "no game data.", style = MaterialTheme.typography.bodySmall)
                     }
                     if (r.preset != null && r.settingsString != null) {
                         Text("To let someone else make exactly this game, give them the preset file, or the seed and settings.",

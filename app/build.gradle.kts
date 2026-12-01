@@ -17,8 +17,8 @@ android {
         applicationId = "com.joshuamootoo.uprzx"
         minSdk = 26
         targetSdk = 37
-        versionCode = 9
-        versionName = "0.7.0 (engine 4.6.1)"
+        versionCode = 10
+        versionName = "0.8.0 (engine 4.6.1)"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

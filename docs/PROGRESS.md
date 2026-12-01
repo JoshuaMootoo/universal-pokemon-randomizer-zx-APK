@@ -37,6 +37,8 @@ Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APK
 Open: signing key (Joshua runs `tools/release/new-key.ps1`) and Joshua's OK to publish. NOT VERIFIED: a release APK on Joshua's phone, an upload to GitHub, Android 8.
 
 ## Phase 8 — status (2026-12-01)
+0.8.0 (Joshua, after Phase 8: "could there also be an option to share a randomised rom"): Share button for the saved game (the file in the output folder itself, read permission only, nothing copied). Not for LayeredFS folders or batches. Emulator: the share sheet shows the file, Android grants the chosen app (Quick Share) read access to exactly that file, and a deleted file gives a message. NOT VERIFIED: another app or device actually receiving the file; `AppFlowDeviceTest` was not rerun.
+
 Version 0.7.0. No file in `src/` changed. New in `:core`: `Presets`, `CustomNames`. Joshua: preferences go behind the settings cog.
 
 Done: premade seeds (`.rndp` file, or seed and settings string), sharing and saving a preset after a run, settings string copy and load, custom names editor with import and export, batch with a stop button, race check value, "close the game after saving", About page, ROM diagnostics in error reports, accessibility (headings, announced progress, labels on + and -).

@@ -4,6 +4,10 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
+## 0.8.0 (2026-12-01)
+
+- NEW: Share the randomized game after saving it, for example to another of your devices (not for a LayeredFS folder or after a batch).
+
 ## 0.7.0 (2026-12-01)
 
 - NEW: Premade seeds. Use a preset file (`.rndp`), or a seed and settings string, to make exactly the same game as someone else, on a phone or on the PC version. After saving, share or save a preset file of your own.

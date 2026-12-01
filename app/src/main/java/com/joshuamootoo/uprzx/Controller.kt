@@ -51,6 +51,8 @@ data class ResultUi(
     val settingsString: String?, val preset: ByteArray?,
     /** Batch: how many games were made, of how many. */
     val made: Int = 1, val wanted: Int = 1,
+    /** The saved game, for sharing; null for a LayeredFS folder and after a batch. */
+    val file: Uri? = null,
 )
 
 /** A premade seed that is waiting for its game, or ready. */
@@ -379,6 +381,16 @@ class Controller(private val app: Application) {
             val f = File(dir, SettingsStore.exportName(r.romName.substringBeforeLast('.')).removeSuffix(".rnqs") + ".rndp")
             f.writeBytes(bytes)
             _state.update { it.copy(share = FileProvider.getUriForFile(app, app.packageName + ".share", f)) }
+        }
+    }
+
+    /** Hands over the saved file itself, so nothing is copied: a game can be several GB. */
+    fun shareGame() {
+        val r = _state.value.result ?: return
+        val file = r.file ?: return
+        submit("Preparing to share", "The game could not be shared.") {
+            if (Saf.displayName(resolver, file) == null) throw AppException("${r.romName} is no longer in your output folder.")
+            _state.update { it.copy(share = file) }
         }
     }
 
@@ -800,7 +812,8 @@ class Controller(private val app: Application) {
                 if (r.raceMode) "%08X".format(r.checkValue) else null, r.warnings,
                 // As desktop: only a single run that did not come from a premade seed offers them.
                 Presets.shareable(r.settingsString).takeIf { p == null && batch == null },
-                r.preset.takeIf { p == null && batch == null }, made, wanted)
+                r.preset.takeIf { p == null && batch == null }, made, wanted,
+                r.romKey?.takeIf { batch == null }?.let(Uri::parse))
             preset = null
             _state.update { it.copy(result = result, preset = null) }
         } catch (t: Throwable) {

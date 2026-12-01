@@ -59,6 +59,7 @@ class PreparedSettings(val settings: Settings, val warnings: List<String>)
 class JobResult(
     val romName: String, val logName: String?, val seed: Long, val checkValue: Int, val sha256: String,
     val settingsString: String, /** A .rndp file that gives the same game. */ val preset: ByteArray, val raceMode: Boolean, val warnings: List<String>, val logBytes: ByteArray,
+    /** The saved game's key; null for a folder, which cannot be shared as one file. */ val romKey: String?,
 )
 
 object RomJob {
@@ -147,6 +148,7 @@ object RomJob {
             onStage("Saving to your folder")
             val sha: String
             val savedName: String
+            var romKey: String? = null
             when (kind) {
                 OutputKind.FILE -> {
                     val romDoc = newDoc(folder, (outputName?.let { "$it.${info.defaultExtension}" } ?: Names.outputName(romDisplayName, actualSeed, info.defaultExtension)), created, onCreated)
@@ -155,6 +157,7 @@ object RomJob {
                     onStage("Checking the saved ROM")
                     verify(romDoc, sha)
                     savedName = romDoc.name
+                    romKey = romDoc.key
                 }
                 OutputKind.FOLDER -> {
                     val dir = try {
@@ -178,6 +181,7 @@ object RomJob {
                     }
                     if (inside != sha) throw AppException("The saved ZIP does not match the randomized files, so it was not kept.")
                     savedName = doc.name
+                    romKey = doc.key
                 }
             }
 
@@ -192,7 +196,7 @@ object RomJob {
             }
             ok = true
             return JobResult(savedName, logDoc?.name, actualSeed, r.checkValue, sha, settingsString, preset, s.isRaceMode,
-                prepared.warnings, r.logBytes())
+                prepared.warnings, r.logBytes(), romKey)
         } finally {
             local.delete()
             localDir.deleteRecursively()
