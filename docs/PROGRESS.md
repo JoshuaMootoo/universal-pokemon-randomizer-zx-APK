@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 6 — Nintendo DS, plus themes (Joshua: "add it in phase 6", 2026-12-01). Phase 5 is done (Joshua on 0.4.0: "it works")
+**Current phase:** none in progress. Phase 6 (Nintendo DS, plus themes) is done: Joshua, 2026-12-01, "yes close it". Phase 7 (3DS) waits for Joshua's approval
 **Last updated:** 2026-12-01
 **Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -37,7 +37,7 @@ Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APK
 Open: signing key (Joshua runs `tools/release/new-key.ps1`) and Joshua's OK to publish. NOT VERIFIED: a release APK on Joshua's phone, an upload to GitHub, Android 8.
 
 ## Phase 6 — status (2026-12-01)
-Version 0.5.0. No engine or `:core` file changed.
+Versions 0.5.0 and 0.5.1. No engine or `:core` file changed.
 
 Done:
 - Themes (Joshua's request): `Palette.kt` (29 colour themes computed from a hue, colours only), `AppSettingsScreen.kt` (picker, brightness). Default is "Match the game", keyed on the ROM name. Automatic brightness: Black themes dark, White themes light, the rest follow the phone.
@@ -65,8 +65,8 @@ Results (Joshua's PC and emulator, 2026-12-01):
 
 NOT VERIFIED:
 - The 0.5.0 screens (themes) on Joshua's phone.
-- 0.5.1 on Joshua's phone. App settings is a cog at the top right of the main screen, fixed while it scrolls (Joshua's request). Emulator, no ROM loaded: opens, Back returns, stays put when scrolled at 2x text size, light and dark. Unit tests pass; the device tests were not rerun (screen layout only).
-- Boot tests of the eight DS games other than Black. Joshua (2026-12-01): "the rom tests i did work in the emulator", games not named; the output folder on the phone holds two Black ROMs (10:37 with 0.2.0, 11:36 with 0.3.0), both with a `.sav`, and no other game.
+- 0.5.1 on Joshua's phone. App settings is a cog at the top right of the main screen, fixed while it scrolls (Joshua's request). Emulator, no ROM loaded: opens, Back returns, stays put when scrolled at 2x text size, light and dark. Unit tests pass; the device tests were not rerun (screen layout only). Installed on the phone 2026-12-01 15:14.
+- Boot tests of the eight DS games other than Black. Joshua (2026-12-01): "the rom tests i did work in the emulator", games not named; the output folder on the phone holds two Black ROMs (10:37 with 0.2.0, 11:36 with 0.3.0), both with a `.sav`, and no other game. Asked whether to close the phase with these not booted: "yes close it".
 
 ## Phase 5 — status (2026-12-01)
 Started on Joshua's "ok it worked" (Phase 4 boot check). Built and tested on an emulator and on Joshua's phone; Joshua: "it works" (0.4.0).
@@ -253,4 +253,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Phase 6, remaining: boot tests by Joshua: Diamond, Pearl, Platinum, HeartGold, SoulSilver, White, Black 2, White 2. Every version bump needs a `CHANGELOG.md` section (`tools/release`). Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
+Wait for Joshua's approval before Phase 7. Not booted, carried over from Phase 6: Diamond, Pearl, Platinum, HeartGold, SoulSilver, White, Black 2, White 2. Every version bump needs a `CHANGELOG.md` section (`tools/release`). Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB. Ultra Sun and Ultra Moon need a memory fix in Phase 7.
