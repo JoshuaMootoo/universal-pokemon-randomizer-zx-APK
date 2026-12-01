@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 7, 3DS (Joshua, 2026-12-01: "start"). Built and tested; remaining: Joshua's boot test of a 3DS game. Phase 6 is done (Joshua: "yes close it")
+**Current phase:** 8, remaining desktop features (Joshua, 2026-12-01: "yes start"). Phase 7 (3DS) is done: that message came after Joshua was asked to close it
 **Last updated:** 2026-12-01
 **Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -48,6 +48,7 @@ Done:
 
 Results:
 - PC, all eight 3DS games, `none` and `max` at -Xmx256M: 16/16 identical to `baseline.tsv`. Ultra Sun `none` also at 192 MB.
+- **PC, full Gen 6-7 comparison after M3, every profile: 104/104 identical** (`core-p7.tsv`, finished 2026-12-01).
 - PC LayeredFS (`none`, `typical`, `max`, `misc-all`): reference from the desktop engine in `baseline-layeredfs.tsv`; `:core` at 512 MB 40/40 identical.
 - PC game update (stand-in, see below): reference `baseline-update.tsv`; `:core` 5/5 identical.
 - PC containers, X as `.cxi`, `.app` and in a synthetic `.cia`: all give the `.cci` output. An update file opened as a game, and a game flagged encrypted (synthetic), are refused.
@@ -74,7 +75,6 @@ NOT VERIFIED:
 - A real game update: Joshua has none on the PC. The stand-in is a randomized X under the update's title ID.
 - A real encrypted ROM and a real `.cia` game: only synthetic ones were tried.
 - The 3DS screens on Joshua's phone; the app being left while it copies a 4 GB game (copying is not in the foreground service); an output folder on an SD card or cloud.
-- Full Gen 6-7 comparison of every profile after M3 on the PC: running when this was written (`core-p7.tsv`).
 
 ## Phase 6 — status (2026-12-01)
 Versions 0.5.0 and 0.5.1. No engine or `:core` file changed.
@@ -293,4 +293,4 @@ First actions for that session:
 5. Then Phase 0 is complete: report it, and start Phase 1 after Joshua approves.
 
 ## Next step
-Phase 7, remaining: Joshua's boot tests of a 3DS game (full game and LayeredFS), and a real game update if Joshua has one (`testroms/updates/`). Not booted, carried over from Phase 6: Diamond, Pearl, Platinum, HeartGold, SoulSilver, White, Black 2, White 2. Every version bump needs a `CHANGELOG.md` section (`tools/release`). Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB.
+Phase 8. Not booted or tried, carried over: seven DS and 3DS games each (see phases 6 and 7), LayeredFS, a real game update (`testroms/updates/`). Not booted, carried over from Phase 6: Diamond, Pearl, Platinum, HeartGold, SoulSilver, White, Black 2, White 2. Every version bump needs a `CHANGELOG.md` section (`tools/release`). Joshua's ROMs are on the phone in `/sdcard/Roms`: for device tests copy from there with `adb shell cp`, do not push them over USB.

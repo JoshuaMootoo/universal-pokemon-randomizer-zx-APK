@@ -9,8 +9,10 @@ package com.joshuamootoo.uprzx
 import com.dabomstew.pkrandom.RandomSource
 import com.dabomstew.pkrandom.Settings
 import com.dabomstew.pkrandom.pokemon.ExpCurve
+import uprzx.core.CustomNames
 import uprzx.core.Engine
 import uprzx.core.LoadedRom
+import uprzx.core.Presets
 import uprzx.core.ProgressListener
 import uprzx.golden.GuiVisibility
 import java.io.ByteArrayOutputStream
@@ -56,7 +58,7 @@ class PreparedSettings(val settings: Settings, val warnings: List<String>)
 
 class JobResult(
     val romName: String, val logName: String?, val seed: Long, val checkValue: Int, val sha256: String,
-    val settingsString: String, val raceMode: Boolean, val warnings: List<String>, val logBytes: ByteArray,
+    val settingsString: String, /** A .rndp file that gives the same game. */ val preset: ByteArray, val raceMode: Boolean, val warnings: List<String>, val logBytes: ByteArray,
 )
 
 object RomJob {
@@ -118,7 +120,7 @@ object RomJob {
     fun run(
         rom: LoadedRom, romDisplayName: String, prepared: PreparedSettings, seed: Long?, workDir: File,
         folder: OutputFolder, onStage: (String) -> Unit, onCreated: (OutputItem) -> Unit, onSeed: (Long) -> Unit = {},
-        kind: OutputKind = OutputKind.FILE,
+        kind: OutputKind = OutputKind.FILE, /** Batch: file name without extension. */ outputName: String? = null, saveLog: Boolean = true,
     ): JobResult {
         val info = rom.info()
         val s = prepared.settings
@@ -138,6 +140,7 @@ object RomJob {
         try {
             onStage("Randomizing")
             val settingsString = s.toString()
+            val preset = Presets.write(actualSeed, settingsString, CustomNames.bytes())
             val asDirectory = kind != OutputKind.FILE
             val r = rom.randomize(s, actualSeed, if (asDirectory) localDir else local, asDirectory, ProgressListener.NONE)
 
@@ -146,7 +149,7 @@ object RomJob {
             val savedName: String
             when (kind) {
                 OutputKind.FILE -> {
-                    val romDoc = newDoc(folder, Names.outputName(romDisplayName, actualSeed, info.defaultExtension), created, onCreated)
+                    val romDoc = newDoc(folder, (outputName?.let { "$it.${info.defaultExtension}" } ?: Names.outputName(romDisplayName, actualSeed, info.defaultExtension)), created, onCreated)
                     sha = local.inputStream().use { input -> save(romDoc) { Streams.copyHashing(input, it) } }
                     local.delete() // frees its space before the log and the checks
                     onStage("Checking the saved ROM")
@@ -155,7 +158,7 @@ object RomJob {
                 }
                 OutputKind.FOLDER -> {
                     val dir = try {
-                        folder.createDir(Names.outputStem(romDisplayName, actualSeed)).also { created += it; onCreated(it) }
+                        folder.createDir(outputName ?: Names.outputStem(romDisplayName, actualSeed)).also { created += it; onCreated(it) }
                     } catch (e: Exception) {
                         throw AppException(CANNOT_CREATE, e)
                     }
@@ -163,7 +166,7 @@ object RomJob {
                     savedName = dir.name
                 }
                 OutputKind.ZIP -> {
-                    val doc = newDoc(folder, Names.outputName(romDisplayName, actualSeed, "zip"), created, onCreated)
+                    val doc = newDoc(folder, (outputName?.let { "$it.zip" } ?: Names.outputName(romDisplayName, actualSeed, "zip")), created, onCreated)
                     sha = treeSha256(localDir)
                     val zipSha = save(doc) { Streams.zipHashing(localDir, it) }
                     onStage("Checking the saved ZIP")
@@ -180,7 +183,7 @@ object RomJob {
 
             // Race mode: desktop does not offer the log, because it would give the answers away.
             var logDoc: OutputDoc? = null
-            if (!s.isRaceMode) {
+            if (!s.isRaceMode && saveLog) {
                 onStage("Saving the log")
                 val log = ByteArrayOutputStream().also { r.writeLog(it) }.toByteArray()
                 logDoc = newDoc(folder, "$savedName.log", created, onCreated)
@@ -188,7 +191,7 @@ object RomJob {
                 verify(logDoc, logSha)
             }
             ok = true
-            return JobResult(savedName, logDoc?.name, actualSeed, r.checkValue, sha, settingsString, s.isRaceMode,
+            return JobResult(savedName, logDoc?.name, actualSeed, r.checkValue, sha, settingsString, preset, s.isRaceMode,
                 prepared.warnings, r.logBytes())
         } finally {
             local.delete()

@@ -14,6 +14,9 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.StatFs
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.dabomstew.pkrandom.Settings
@@ -21,9 +24,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import uprzx.core.CustomNames
 import uprzx.core.Engine
 import uprzx.core.EngineException
 import uprzx.core.LoadedRom
+import uprzx.core.Presets
 import uprzx.core.options.OptionModel
 import java.io.File
 import java.io.IOException
@@ -42,7 +47,21 @@ data class RomUi(
 data class ResultUi(
     val romName: String, val logName: String?, val folder: String, val seed: Long, val checkValue: String?,
     val warnings: List<String>,
+    /** "322..." as desktop shows it, and a .rndp file; null after a premade seed, where desktop offers neither. */
+    val settingsString: String?, val preset: ByteArray?,
+    /** Batch: how many games were made, of how many. */
+    val made: Int = 1, val wanted: Int = 1,
 )
+
+/** A premade seed that is waiting for its game, or ready. */
+data class PresetUi(val seed: Long, val romName: String, val warning: String?, val ready: Boolean)
+
+/** What is being typed in the custom names editor. Screen-side state, kept here so rotating does not lose it. */
+class NamesDraft {
+    val texts = List(CustomNames.TITLE_KEYS.size) { mutableStateOf("") }
+    var changed by mutableStateOf(false)
+    var loaded by mutableStateOf(false)
+}
 
 /** The Limit Pokemon dialog: which generations are ticked (see OptionModel.limitBits). */
 data class LimitUi(val on: Boolean, val bits: Int, val generation: Int, val needsEarly: Boolean)
@@ -73,6 +92,12 @@ data class UiState(
     val brightness: Brightness = Brightness.AUTO,
     /** 3DS only. */
     val outputKind: OutputKind = OutputKind.FILE,
+    val batch: BatchSettings = BatchSettings(),
+    /** Desktop "Unload Game After Randomizing". */
+    val unload: Boolean = false,
+    val preset: PresetUi? = null,
+    /** A batch is running and can be stopped between two games. */
+    val canStop: Boolean = false, val stopping: Boolean = false,
 )
 
 class Controller(private val app: Application) {
@@ -80,7 +105,11 @@ class Controller(private val app: Application) {
     private val prefs = app.getSharedPreferences("app", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(UiState(theme = prefs.getString("theme", null),
         brightness = Brightness.entries.firstOrNull { it.name == prefs.getString("brightness", null) } ?: Brightness.AUTO,
-        outputKind = OutputKind.entries.firstOrNull { it.name == prefs.getString("outputKind", null) } ?: OutputKind.FILE))
+        outputKind = OutputKind.entries.firstOrNull { it.name == prefs.getString("outputKind", null) } ?: OutputKind.FILE,
+        unload = prefs.getBoolean("unload", false), batch = BatchSettings().let { d -> BatchSettings(
+            prefs.getBoolean("batch.enabled", d.enabled), prefs.getBoolean("batch.logs", d.logs), prefs.getBoolean("batch.advance", d.advance),
+            prefs.getInt("batch.count", d.count), prefs.getInt("batch.start", d.start), prefs.getString("batch.prefix", d.prefix)!!) }))
+    val names = NamesDraft()
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private val workDir = File(app.noBackupFilesDir, "work")
@@ -91,6 +120,7 @@ class Controller(private val app: Application) {
     /** Game updates, one per game code, kept until unloaded (desktop remembers their paths instead). */
     private val updateDir = File(app.noBackupFilesDir, "updates")
     private val marker = File(app.noBackupFilesDir, "job.running")
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val resolver get() = app.contentResolver
 
     // Engine thread only:
@@ -102,6 +132,8 @@ class Controller(private val app: Application) {
     private var importPending = false
     private var pendingSeed: Long? = null
     private var outOfMemory = false
+    private var preset: Presets.Preset? = null
+    @Volatile private var stopRequested = false
 
     private fun stage(text: String) = _state.update { it.copy(stage = text) }
 
@@ -178,6 +210,190 @@ class Controller(private val app: Application) {
     fun setBrightness(b: Brightness) {
         prefs.edit().putString("brightness", b.name).apply()
         _state.update { it.copy(brightness = b) }
+    }
+
+    fun setUnload(on: Boolean) {
+        prefs.edit().putBoolean("unload", on).apply()
+        _state.update { it.copy(unload = on) }
+    }
+
+    fun setBatch(b: BatchSettings) {
+        prefs.edit().putBoolean("batch.enabled", b.enabled).putBoolean("batch.logs", b.logs).putBoolean("batch.advance", b.advance)
+            .putInt("batch.count", b.count).putInt("batch.start", b.start).putString("batch.prefix", b.prefix).apply()
+        _state.update { it.copy(batch = b) }
+    }
+
+    /** A batch stops after the game being made. */
+    fun stopBatch() {
+        stopRequested = true
+        _state.update { it.copy(stopping = true) }
+    }
+
+    val version: String get() = try {
+        app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "?"
+    } catch (_: Exception) {
+        "?"
+    }
+
+    private fun showNames() {
+        val texts = CustomNames.texts()
+        main.post {
+            texts.forEachIndexed { i, t -> names.texts[i].value = t }
+            names.changed = false
+            names.loaded = true
+        }
+    }
+
+    fun loadNames() = submit("Reading the names", "The custom names could not be read.") {
+        try {
+            showNames()
+        } catch (e: Exception) {
+            main.post { names.loaded = true } // the lists stay empty and can be filled again
+            throw AppException("Your custom names file is for a different randomizer version or otherwise corrupt.", e)
+        }
+    }
+
+    fun saveNames() {
+        val texts = names.texts.map { it.value }
+        submit("Saving the names", "The custom names could not be saved.") {
+            CustomNames.save(texts)
+            showNames()
+            _state.update { it.copy(notice = "Custom names saved.") }
+        }
+    }
+
+    fun importNames(uri: Uri) = submit("Reading the names", "The custom names file could not be read.") {
+        val data = open(uri).use { Streams.head(it, CustomNames.MAX_BYTES + 1) }
+        try {
+            if (data.size > CustomNames.MAX_BYTES) throw IOException("too big")
+            CustomNames.importFile(data)
+        } catch (e: IOException) {
+            if (Names.isOutOfSpace(e)) throw e
+            throw AppException("This is not a valid custom names file. Your names were not changed.", e)
+        }
+        showNames()
+        _state.update { it.copy(notice = "Custom names imported.") }
+    }
+
+    fun exportNames(uri: Uri) = submit("Exporting the names", "The custom names could not be exported.") {
+        val temp = File(outDir, "customnames.rncn")
+        try {
+            temp.writeBytes(CustomNames.bytes())
+            val doc = export(temp, uri)
+            _state.update { it.copy(notice = "Exported the custom names to ${doc.name}.") }
+        } finally {
+            temp.delete()
+        }
+    }
+
+    fun resetNames() = submit("Resetting the names", "The custom names could not be reset.") {
+        CustomNames.reset()
+        showNames()
+    }
+
+    /** "Load Settings String", desktop's other way to share settings. */
+    fun loadSettingsString(text: String) = submit("Loading the settings", "The settings string could not be loaded.") {
+        val rom = ensureLoaded()
+        val l = try {
+            Presets.settingsFromString(text)
+        } catch (e: Presets.PresetException) {
+            throw AppException(Names.plain(e.message!!), e.cause)
+        }
+        val warnings = listOfNotNull(l.warning?.let(Names::plain)) + RomJob.tweak(l.settings, rom)
+        try {
+            currentModel(rom).load(l.settings)
+        } catch (e: RuntimeException) {
+            publish(changed = false)
+            throw AppException("This settings string does not fit this game, so it was not loaded.", e)
+        }
+        settingsFile.delete()
+        importPending = false
+        fromList = false
+        publish(changed = true)
+        _state.update { it.copy(settingsName = null, warnings = warnings, result = null) }
+    }
+
+    /** The options on screen as a string, for copying. */
+    fun settingsString(ready: (String) -> Unit) = engineThread.execute {
+        val text = try { model?.settings()?.let { Presets.shareable(it.toString()) } } catch (_: Exception) { null }
+        if (text != null) main.post { ready(text) }
+    }
+
+    fun choosePreset(uri: Uri, done: () -> Unit) = submit("Reading the preset", "The preset file could not be read.") {
+        val data = open(uri).use { Streams.head(it, CustomNames.MAX_BYTES + 70_000) }
+        usePreset(done) { Presets.read(data) }
+    }
+
+    fun typedPreset(seed: String, config: String, done: () -> Unit) = submit("Reading the settings", "The settings could not be read.") {
+        usePreset(done) { Presets.parse(seed, config) }
+    }
+
+    private fun usePreset(done: () -> Unit, read: () -> Presets.Preset) {
+        val p = try {
+            read()
+        } catch (e: Presets.PresetException) {
+            throw AppException(Names.plain(e.message!!), e.cause)
+        }
+        preset = p
+        _state.update { it.copy(result = null, preset = PresetUi(p.seed, p.romName, p.warning?.let(Names::plain), false)) }
+        main.post(done)
+        if (romFile != null) applyPreset()
+    }
+
+    /** Desktop PresetLoadDialog: only the game the preset was made for may be used. */
+    private fun applyPreset() {
+        val p = preset ?: return
+        val rom = ensureLoaded()
+        if (rom.info().name != p.romName) {
+            _state.update { it.copy(preset = it.preset?.copy(ready = false)) }
+            return
+        }
+        val settings = p.settings()
+        val warnings = RomJob.tweak(settings, rom)
+        try {
+            currentModel(rom).load(settings)
+        } catch (e: RuntimeException) {
+            preset = null
+            publish(changed = false)
+            _state.update { it.copy(preset = null) }
+            throw AppException("These settings do not fit this game.", e)
+        }
+        settingsFile.delete()
+        fromList = false
+        importPending = false
+        publish(changed = true)
+        _state.update { it.copy(settingsName = null, warnings = warnings, preset = it.preset?.copy(ready = true)) }
+    }
+
+    /** The options stay on screen, as desktop keeps them. */
+    fun cancelPreset() = submit("Cancelling", "The premade seed could not be cancelled.") {
+        preset = null
+        _state.update { it.copy(preset = null) }
+    }
+
+    fun sharePreset() {
+        val r = _state.value.result ?: return
+        val bytes = r.preset ?: return
+        submit("Preparing to share", "The preset could not be shared.") {
+            val dir = File(app.cacheDir, "share").apply { deleteRecursively(); mkdirs() }
+            val f = File(dir, SettingsStore.exportName(r.romName.substringBeforeLast('.')).removeSuffix(".rnqs") + ".rndp")
+            f.writeBytes(bytes)
+            _state.update { it.copy(share = FileProvider.getUriForFile(app, app.packageName + ".share", f)) }
+        }
+    }
+
+    fun savePreset(uri: Uri) {
+        val bytes = _state.value.result?.preset ?: return
+        submit("Saving the preset", "The preset could not be saved.") {
+            val temp = File(outDir, "preset.rndp")
+            try {
+                temp.writeBytes(bytes)
+                val doc = export(temp, uri)
+                _state.update { it.copy(notice = "Preset file saved to ${doc.name}.") }
+            } finally {
+                temp.delete()
+            }
+        }
     }
 
     fun dismissNotice() = _state.update { it.copy(notice = null) }
@@ -260,6 +476,12 @@ class Controller(private val app: Application) {
             throw t
         }
         refreshSaved()
+        if (preset != null) {
+            applyPreset()
+            if (_state.value.preset?.ready == true) return@submit
+            throw AppException(Names.plain(Engine.bundle().getString("PresetLoadDialog.notRequiredROM"))
+                .replaceFirst("%s", preset!!.romName).replaceFirst("%s", _state.value.rom!!.name))
+        }
         // A settings file chosen before this ROM is applied to it.
         if (_state.value.settingsName != null) applySettings()
     }
@@ -493,7 +715,7 @@ class Controller(private val app: Application) {
 
     /** One change on the options screen. Quick, so it shows no progress; ignored while a task runs. */
     private fun edit(change: (OptionModel) -> Unit) {
-        if (_state.value.stage != null) return
+        if (_state.value.stage != null || _state.value.preset != null) return // a premade seed's settings are fixed
         engineThread.execute {
             val m = model ?: return@execute
             try {
@@ -530,42 +752,82 @@ class Controller(private val app: Application) {
         var ok = false
         var usedSeed: Long? = null
         var settingsString: String? = null
+        var made = 0
+        var batch: BatchSettings? = null
+        stopRequested = false
         try {
             if (outOfMemory) throw AppException("Memory ran out earlier. Close and reopen the app, then try again.")
             val ui = _state.value.rom ?: throw AppException("Choose a ROM first.")
             val kind = effectiveKind(_state.value)
-            if (ui.is3DS) {
-                val free = StatFs(outDir.path).availableBytes
-                val need = Names.freeSpaceToRun3DS(romFile!!.length(), kind)
-                if (free < need) {
-                    throw AppException("Not enough free space: saving this game as ${kind.label} needs about ${mb(need)} MB free, " +
-                        "and the phone has ${mb(free)} MB.")
+            val p = preset
+            if (p != null && p.romName != ui.name) throw AppException("The premade seed is for ${p.romName}.")
+            batch = _state.value.batch.takeIf { it.enabled && p == null }
+            val wanted = batch?.count ?: 1
+            var last: JobResult? = null
+            while (made < wanted && !stopRequested) {
+                val step = if (batch == null) "" else Engine.bundle().getString("GUI.batchRandomizationProgress").format(made + 1, wanted) + ": "
+                if (ui.is3DS) {
+                    val free = StatFs(outDir.path).availableBytes
+                    val need = Names.freeSpaceToRun3DS(romFile!!.length(), kind)
+                    if (free < need) {
+                        throw AppException("Not enough free space: saving this game as ${kind.label} needs about ${mb(need)} MB free, " +
+                            "and the phone has ${mb(free)} MB.")
+                    }
                 }
+                stage(step + "Reading the ROM")
+                val rom = ensureLoaded()
+                val settings = currentModel(rom).settings()
+                if (p?.customNames != null) settings.customNames = p.customNames // as desktop presetLoader
+                if (batch != null && settings.isRaceMode) throw AppException(Names.plain(Engine.bundle().getString("GUI.batchRandomizationRequirements")))
+                _state.update { it.copy(canStop = batch != null && wanted > 1) }
+                marker.writeText("")
+                val prepared = PreparedSettings(settings, _state.value.warnings)
+                settingsString = settings.toString()
+                usedSeed = null
+                last = RomJob.run(rom, ui.fileName, prepared, p?.seed ?: pendingSeed.takeIf { batch == null }, outDir, SafFolder(resolver, folderUri()!!),
+                    onStage = { stage(step + it); onStage(step + it) },
+                    onCreated = { marker.appendText(it.key + "\n") },
+                    onSeed = { usedSeed = it }, kind = kind,
+                    outputName = batch?.let { it.name(it.start.toLong() + made) }, saveLog = batch?.logs ?: true)
+                marker.delete() // only now is this game complete
+                made++
+                closeLoaded() // the engine changed its data: the next run starts from a fresh load
+                outDir.listFiles()?.forEach { it.deleteRecursively() }
             }
-            stage("Reading the ROM")
-            val rom = ensureLoaded()
-            marker.writeText("")
-            val prepared = PreparedSettings(currentModel(rom).settings(), _state.value.warnings)
-            settingsString = prepared.settings.toString()
-            val r = RomJob.run(rom, ui.fileName, prepared, pendingSeed, outDir, SafFolder(resolver, folderUri()!!),
-                onStage = { stage(it); onStage(it) },
-                onCreated = { marker.appendText(it.key + "\n") },
-                onSeed = { usedSeed = it }, kind = kind)
-            marker.delete() // only now is the run complete
             ok = true
+            val r = last!!
             val result = ResultUi(r.romName, r.logName, _state.value.folderName ?: "", r.seed,
-                if (r.raceMode) "%08X".format(r.checkValue) else null, r.warnings)
-            _state.update { it.copy(result = result) }
+                if (r.raceMode) "%08X".format(r.checkValue) else null, r.warnings,
+                // As desktop: only a single run that did not come from a premade seed offers them.
+                Presets.shareable(r.settingsString).takeIf { p == null && batch == null },
+                r.preset.takeIf { p == null && batch == null }, made, wanted)
+            preset = null
+            _state.update { it.copy(result = result, preset = null) }
         } catch (t: Throwable) {
             marker.delete() // RomJob already removed its partial files
             val e = describe("Randomizing failed.", t, usedSeed, settingsString)
-            _state.update { it.copy(error = e) }
+            val kept = if (made > 0) " $made of ${batch?.count} games had already been saved and are complete." else ""
+            _state.update { it.copy(error = e.copy(message = e.message + kept)) }
         } finally {
-            closeLoaded() // the engine changed its data: the next run starts from a fresh load
+            closeLoaded()
             outDir.listFiles()?.forEach { it.deleteRecursively() }
+            if (made > 0) batch?.let { setBatch(_state.value.batch.advanced(made)) }
+            if (ok && _state.value.unload) unload()
             onDone(ok)
-            _state.update { it.copy(stage = null) }
+            _state.update { it.copy(stage = null, canStop = false, stopping = false) }
         }
+    }
+
+    /** Desktop "Unload Game After Randomizing": the game and its options are closed; the result stays on screen. */
+    private fun unload() {
+        model = null
+        romFile = null
+        romDir.listFiles()?.forEach { it.delete() }
+        settingsFile.delete()
+        fromList = false
+        importPending = false
+        _state.update { it.copy(rom = null, options = emptyList(), limit = null, saved = emptyList(), settingsName = null,
+            optionsChanged = false, warnings = emptyList()) }
     }
 
     private fun closeLoaded() {
@@ -596,14 +858,11 @@ class Controller(private val app: Application) {
 
     /** Error report: no ROM contents, no file paths (BUILD_SPEC 6.5). It leaves the phone only if the user shares it. */
     private fun error(message: String, t: Throwable, seed: Long? = null, settings: String? = null): ErrorUi {
-        val version = try {
-            app.packageManager.getPackageInfo(app.packageName, 0).versionName
-        } catch (_: Exception) {
-            "?"
-        }
+        // As desktop error logs: which of the game's files differ from a clean copy (names and checksums only).
+        val diagnostics = try { loaded?.diagnostics()?.let { "\n\nROM diagnostics:\n" + Names.scrubPaths(it) } ?: "" } catch (_: Throwable) { "" }
         return ErrorUi(message, "UPR ZX for Android (unofficial) $version\n" +
             "Device: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" +
             "Generation: ${_state.value.rom?.generation ?: "-"}\nSeed: ${seed ?: "-"}\nSettings: ${settings ?: "-"}\n\n" +
-            Names.scrubPaths(t.stackTraceToString()))
+            Names.scrubPaths(t.stackTraceToString()) + diagnostics)
     }
 }

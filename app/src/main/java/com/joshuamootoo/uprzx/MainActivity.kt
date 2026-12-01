@@ -29,7 +29,11 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
@@ -59,7 +63,7 @@ private fun Home(c: Controller) {
     val pickSettings = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) c.chooseSettings(it) }
     val pickUpdate = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) c.chooseUpdate(it) }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) c.chooseFolder(it) }
-    fun start() { (Names.parseSeed(seedText) as? Names.SeedInput.Ok)?.let { c.startJob(context, it.seed) } }
+    fun start() { if (s.batch.enabled || s.preset != null) c.startJob(context, null) else (Names.parseSeed(seedText) as? Names.SeedInput.Ok)?.let { c.startJob(context, it.seed) } }
     // The job runs whether or not notifications are allowed; without them only the progress line is missing.
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { start() }
 
@@ -74,18 +78,23 @@ private fun Home(c: Controller) {
     }
     /** "" = home, otherwise the title of the options section on screen. */
     var page by rememberSaveable { mutableStateOf("") }
-    if (s.options.isEmpty() && idle && page != APP_SETTINGS) page = ""
-    BackHandler(page.isNotEmpty()) { page = "" }
+    if (s.options.isEmpty() && idle && page !in APP_PAGES) page = ""
+    BackHandler(page.isNotEmpty()) { page = parentOf(page) }
+    val savePreset = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { if (it != null) c.savePreset(it) }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        if (page == APP_SETTINGS) AppSettingsPage(s, c, Modifier.weight(1f)) { page = "" }
+        if (page == APP_SETTINGS) AppSettingsPage(s, c, Modifier.weight(1f), { page = "" }) { page = it }
+        else if (page == NAMES) NamesPage(s, c, idle, Modifier.weight(1f)) { page = APP_SETTINGS }
+        else if (page == BATCH) BatchPage(s, c, idle, Modifier.weight(1f)) { page = APP_SETTINGS }
+        else if (page == ABOUT) AboutPage(c.version, Modifier.weight(1f)) { page = APP_SETTINGS }
+        else if (page == PRESET) PresetPage(c, idle, Modifier.weight(1f)) { page = "" }
         else if (page == SAVED && s.options.isNotEmpty()) SavedSettingsPage(s, c, idle, Modifier.weight(1f),
             { pickSettings.launch(arrayOf("*/*")) }) { page = "" }
         else if (page.isNotEmpty() && s.options.isNotEmpty()) OptionsPage(page, s, c, idle, Modifier.weight(1f)) { page = it }
         else {
             // Outside the scrolling part, so the cog is always in reach.
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("UPR ZX for Android (unofficial)", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Text("UPR ZX for Android (unofficial)", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 IconButton({ page = APP_SETTINGS }) { Icon(painterResource(R.drawable.ic_cog), APP_SETTINGS) }
             }
             Column(
@@ -96,11 +105,26 @@ private fun Home(c: Controller) {
 
             s.result?.let { r ->
                 Section("Saved") {
+                    if (r.wanted > 1) Text("${r.made} of ${r.wanted} games. The last one:")
                     Text("ROM: ${r.romName}")
-                    Text(r.logName?.let { "Log: $it" } ?: "No log, because race mode is on.")
+                    Text(r.logName?.let { "Log: $it" } ?: if (r.checkValue != null) "No log, because race mode is on." else "No log.")
                     Text("Folder: ${r.folder}")
                     Text("Seed: ${r.seed}")
-                    r.checkValue?.let { Text("Race check value: $it") }
+                    r.checkValue?.let {
+                        Text("Race check value: $it", style = MaterialTheme.typography.titleMedium)
+                        Text("Everyone in the race should have the same value. If you are making the race, send it with the preset file.",
+                            style = MaterialTheme.typography.bodySmall)
+                        TextButton({ copyText(context, "Race check value", it) }) { Text("Copy the check value") }
+                    }
+                    if (r.preset != null && r.settingsString != null) {
+                        Text("To let someone else make exactly this game, give them the preset file, or the seed and settings.",
+                            style = MaterialTheme.typography.bodySmall)
+                        PickButton("Share the preset file", { c.sharePreset() }, Modifier.fillMaxWidth(), idle)
+                        PickButton("Save the preset file", { savePreset.launch(r.romName.substringBeforeLast('.') + ".rndp") }, Modifier.fillMaxWidth(), idle)
+                        TextButton({ copyText(context, "Seed and settings", "Random seed: ${r.seed}\nSettings: ${r.settingsString}") }) {
+                            Text("Copy the seed and settings")
+                        }
+                    }
                 }
             }
 
@@ -130,7 +154,18 @@ private fun Home(c: Controller) {
                 }
             }
 
-            Section("Settings") {
+            s.preset?.let { p ->
+                Section(PRESET) {
+                    Text("Game: ${p.romName}")
+                    Text("Seed: ${p.seed}")
+                    Text(if (p.ready) "Ready. The options are fixed by the premade seed." else "Choose this game to continue.")
+                    p.warning?.let { Warning(it) }
+                    s.warnings.forEach { Warning(it) }
+                    TextButton({ c.cancelPreset() }, enabled = idle) { Text("Cancel the premade seed") }
+                }
+            }
+
+            if (s.preset == null) Section("Settings") {
                 Text(when {
                     s.settingsName != null -> s.settingsName + if (s.optionsChanged) " (changed)" else ""
                     s.optionsChanged -> "Your own options"
@@ -146,16 +181,18 @@ private fun Home(c: Controller) {
                 }
             }
 
-            if (s.options.isNotEmpty()) Section("Options") {
+            if (s.options.isNotEmpty() && s.preset == null) Section("Options") {
                 PickButton("Search options", { page = SEARCH }, Modifier.fillMaxWidth())
                 s.options.forEach { o -> PickButton(o.title, { page = o.title }, Modifier.fillMaxWidth()) }
             }
 
-            Section("Seed") {
-                OutlinedTextField(seedText, { seedText = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = idle,
+            if (s.preset == null) Section("Seed") {
+                if (s.batch.enabled) Text("Batch randomizing is on: each game gets its own random seed.")
+                else OutlinedTextField(seedText, { seedText = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = idle,
                     label = { Text("Leave empty for a random seed") },
                     isError = seed is Names.SeedInput.Invalid,
                     supportingText = { if (seed is Names.SeedInput.Invalid) Text("Enter a whole number") })
+                PickButton("Use a premade seed", { page = PRESET }, Modifier.fillMaxWidth(), idle)
             }
 
             if (s.rom?.is3DS == true) Section("Save as") {
@@ -189,7 +226,13 @@ private fun Home(c: Controller) {
         }
 
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            s.stage?.let { Text(it); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            s.stage?.let {
+                Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            if (s.canStop) OutlinedButton({ c.stopBatch() }, Modifier.fillMaxWidth(), enabled = !s.stopping) {
+                Text(if (s.stopping) "Stopping after this game" else "Stop after this game")
+            }
             Button(
                 onClick = {
                     if (Build.VERSION.SDK_INT >= 33 && askNotifications) {
@@ -198,8 +241,9 @@ private fun Home(c: Controller) {
                     } else start()
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                enabled = idle && s.rom != null && s.folderName != null && seed is Names.SeedInput.Ok,
-            ) { Text("Randomize and save") }
+                enabled = idle && s.rom != null && s.folderName != null && (s.batch.enabled || s.preset != null || seed is Names.SeedInput.Ok) &&
+                    s.preset?.ready != false,
+            ) { Text(if (s.batch.enabled && s.preset == null) "Randomize and save ${s.batch.count} games" else "Randomize and save") }
         }
     }
 
@@ -234,7 +278,7 @@ private fun Home(c: Controller) {
 internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.labelLarge)
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge)
             content()
         }
     }

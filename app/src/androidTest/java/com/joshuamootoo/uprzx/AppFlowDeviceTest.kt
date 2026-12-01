@@ -18,7 +18,9 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import uprzx.core.CustomNames
 import uprzx.core.Engine
+import uprzx.core.Presets
 import uprzx.core.options.OptionModel
 import java.io.File
 import java.io.IOException
@@ -238,6 +240,63 @@ class AppFlowDeviceTest {
         }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
         assumeTrue("SKIPPED: nothing compared", compared > 0)
+    }
+
+    /**
+     * Phase 8: a run's own .rndp file, read back, gives the same ROM again; and presets with other custom names give what
+     * the desktop engine gives with those names (golden/names.rncn and baseline-names.tsv, made by run-baseline --names).
+     */
+    @Test fun presetsGiveTheSameGame() {
+        val namesFile = File(base, "golden/names.rncn")
+        val reference = table("baseline-names.tsv").groupBy { it["rom"] }
+        val profiles = File(base, "golden/profiles.tsv").takeIf { it.isFile }?.readLines()?.filter { it.isNotEmpty() && !it.startsWith("#") }
+            ?.map { it.split("\t") }?.associate { it[0] to it[2] } ?: emptyMap()
+        val roms = roms()
+        assumeTrue("SKIPPED: no ROMs pushed", roms.isNotEmpty() && profiles.isNotEmpty())
+        CustomNames.reset()
+        val problems = mutableListOf<String>()
+        var compared = 0
+        for (rom in roms) try {
+            val created = mutableListOf<OutputItem>()
+            val first = Engine.load(rom).use { l ->
+                RomJob.run(l, rom.name, RomJob.prepare(Settings.fromString(profiles["typical"]!!), l), 99, work, DirFolder(), {}, { created += it })
+            }
+            created.forEach { it.delete() }
+            val typed = Presets.parse("99", Presets.shareable(first.settingsString))
+            for (p in listOf(Presets.read(first.preset), typed)) Engine.load(rom).use { l ->
+                assertEquals(l.info().name, p.romName)
+                created.clear()
+                val m = OptionModel(l.handler())
+                m.load(p.settings().also { RomJob.tweak(it, l) })
+                val s = m.settings()
+                if (p.customNames != null) s.customNames = p.customNames
+                val r = RomJob.run(l, rom.name, PreparedSettings(s, emptyList()), p.seed, work, DirFolder(), {}, { created += it })
+                created.forEach { it.delete() }
+                if (r.sha256 != first.sha256 || r.checkValue != first.checkValue) problems += "${rom.name}: the preset gives another game"
+                compared++
+            }
+            if (namesFile.isFile) for (row in reference[rom.name].orEmpty()) Engine.load(rom).use { l ->
+                created.clear()
+                val prepared = RomJob.prepare(Settings.fromString(profiles[row["profile"]]!!), l)
+                val file = Presets.write(row["seed"]!!.toLong(), prepared.settings.toString(), namesFile.readBytes())
+                val p = Presets.read(file)
+                prepared.settings.customNames = p.customNames
+                val r = RomJob.run(l, rom.name, prepared, p.seed, work, DirFolder(), {}, { created += it },
+                    outputName = "random7", saveLog = false)
+                val extension = l.info().defaultExtension
+                if (r.romName != "random7.$extension" || r.logName != null || created.size != 1) problems += "${rom.name}: batch name or log"
+                created.forEach { it.delete() }
+                val same = r.sha256 == row["outputSha256"] && r.checkValue.toString() == row["checkValue"]
+                if (row["settings"] == r.settingsString && !same) problems += "${rom.name} ${row["profile"]}: differs with custom names"
+                Log.i("UPRZX-APPFLOW", "${rom.name} names ${row["profile"]} | ${if (same) "identical" else "DIFFERENT"}")
+                compared++
+            }
+        } catch (t: Throwable) {
+            problems += "${rom.name}: $t"
+            out.listFiles()?.forEach { it.deleteRecursively() }
+        }
+        Log.i("UPRZX-APPFLOW", "presets: $compared compared, ${problems.size} problems")
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 
     /** Full storage, a lost SD card, a bad write: nothing half-written may stay behind. */

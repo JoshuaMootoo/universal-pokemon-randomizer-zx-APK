@@ -140,6 +140,13 @@ public final class GoldenCase {
 
             RandomSource.seed(seed);
             settings.setCustomNames(FileFunctions.getCustomNames());
+            // --names: another customnames.rncn, passed as a preset's names are (desktop performRandomization).
+            String names = System.getProperty("golden.names");
+            if (names != null) {
+                try (InputStream in = Files.newInputStream(Paths.get(names))) {
+                    settings.setCustomNames(new com.dabomstew.pkrandom.CustomNamesSet(in));
+                }
+            }
             r.put("customNamesSha256", sha256(settings.getCustomNames().getBytes()));
             r.put("settings", settings.toString());
 

@@ -4,6 +4,17 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
+## 0.7.0 (2026-12-01)
+
+- NEW: Premade seeds. Use a preset file (`.rndp`), or a seed and settings string, to make exactly the same game as someone else, on a phone or on the PC version. After saving, share or save a preset file of your own.
+- NEW: Custom names editor, in App settings, with import and export of `customnames.rncn`.
+- NEW: Batch randomizing, in App settings: several games in one go, with a button to stop between two games.
+- NEW: Copy the options as a settings string, or paste one, on the Saved settings page. Strings from older versions work too.
+- NEW: A preference to close the game and its options after saving, and an About page.
+- CHANGE: Race mode shows how to use the check value, and can copy it. Error reports include the ROM diagnostics the PC version writes.
+- CHANGE: Screen readers announce headings, progress and what the + and - buttons change.
+- FIX: Copying a large game no longer fills the phone's memory.
+
 ## 0.6.0 (2026-12-01)
 
 - NEW: 3DS games: X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon. Decrypted files only (`.3ds`, `.cci`, `.cxi`, `.cia`, `.app`); encrypted files are refused.

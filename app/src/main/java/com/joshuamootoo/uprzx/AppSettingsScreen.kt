@@ -59,14 +59,19 @@ internal fun UprzxTheme(s: UiState, content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun AppSettingsPage(s: UiState, c: Controller, modifier: Modifier, home: () -> Unit) {
+internal fun AppSettingsPage(s: UiState, c: Controller, modifier: Modifier, home: () -> Unit, go: (String) -> Unit) {
     val phoneDark = isSystemInDarkTheme()
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(home) { Text("Back") }
-            Text(APP_SETTINGS, style = MaterialTheme.typography.titleLarge)
-        }
+        PageTitle(APP_SETTINGS, home)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Section("Randomizing") {
+                    PickButton(NAMES, { go(NAMES) }, Modifier.fillMaxWidth())
+                    PickButton(BATCH, { go(BATCH) }, Modifier.fillMaxWidth(), heading = if (s.batch.enabled) "On, ${s.batch.count} games" else "Off")
+                    Switchable("Close the game and its options after saving", s.unload) { c.setUnload(it) }
+                }
+            }
+            item { PickButton(ABOUT, { go(ABOUT) }, Modifier.fillMaxWidth()) }
             item {
                 Section("Brightness") {
                     Brightness.entries.forEach { b -> Choice(b.label, s.brightness == b, null) { c.setBrightness(b) } }
@@ -90,7 +95,7 @@ private fun swatch(t: AppTheme, s: UiState, phoneDark: Boolean) =
     Color(Palette(t, ThemeRules.dark(t, s.brightness, phoneDark)).primary)
 
 @Composable
-private fun Choice(label: String, selected: Boolean, swatch: Color?, choose: () -> Unit) =
+internal fun Choice(label: String, selected: Boolean, swatch: Color?, choose: () -> Unit) =
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, role = Role.RadioButton, onClick = choose),
         verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected, null)

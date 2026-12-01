@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 const val SAVED = "Saved settings"
@@ -25,6 +26,8 @@ internal fun SavedSettingsPage(s: UiState, c: Controller, idle: Boolean, modifie
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var exporting by rememberSaveable { mutableStateOf<String?>(null) }
+    var pasted by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
     var saving by rememberSaveable { mutableStateOf(false) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val name = exporting
@@ -33,10 +36,7 @@ internal fun SavedSettingsPage(s: UiState, c: Controller, idle: Boolean, modifie
     }
 
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(home) { Text("Back") }
-            Text(SAVED, style = MaterialTheme.typography.titleLarge)
-        }
+        PageTitle(SAVED, home)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Section(s.rom?.name ?: "") {
@@ -45,6 +45,16 @@ internal fun SavedSettingsPage(s: UiState, c: Controller, idle: Boolean, modifie
                     if (s.saved.isEmpty()) Text("Nothing is saved for this game yet.")
                     Text("These settings are kept in the app and are deleted if you uninstall it. Export the ones you want to keep.",
                         style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            item {
+                Section("Settings string") {
+                    Text("The same text the PC version gives for \"Get/Load Settings String\".", style = MaterialTheme.typography.bodySmall)
+                    Button({ c.settingsString { copyText(context, "Settings string", it) } }, Modifier.fillMaxWidth(), enabled = idle) {
+                        Text("Copy the current options as text")
+                    }
+                    OutlinedTextField(pasted, { pasted = it }, Modifier.fillMaxWidth(), enabled = idle, label = { Text("Paste a settings string") }, maxLines = 4)
+                    Button({ c.loadSettingsString(pasted); home() }, Modifier.fillMaxWidth(), enabled = idle && pasted.isNotBlank()) { Text("Load this string") }
                 }
             }
             items(s.saved, key = { it }) { name ->
@@ -81,6 +91,13 @@ internal fun SavedSettingsPage(s: UiState, c: Controller, idle: Boolean, modifie
             blocked = true, { renaming = null }) { renaming = null; c.renameSaved(name, it) }
     }
     if (saving) SaveDialog(s, { saving = false }) { saving = false; c.saveToList(it) }
+}
+
+internal fun copyText(context: android.content.Context, label: String, text: String) {
+    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+    clipboard.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+    // Android 13 and newer show their own message.
+    if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show()
 }
 
 /** Also used from the home screen. */

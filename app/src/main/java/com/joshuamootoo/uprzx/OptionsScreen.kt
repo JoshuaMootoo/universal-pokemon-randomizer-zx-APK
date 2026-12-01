@@ -43,10 +43,7 @@ internal fun OptionsPage(page: String, s: UiState, c: Controller, idle: Boolean,
         else s.options.firstOrNull { it.title == page }?.groups.orEmpty().map { it.title to it }
 
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton({ go("") }) { Text("Back") }
-            Text(page, style = MaterialTheme.typography.titleLarge)
-        }
+        PageTitle(page) { go("") }
         if (page == SEARCH) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             singleLine = true, label = { Text("Type part of an option's name") })
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -90,9 +87,9 @@ private fun OptionRow(o: Option, idle: Boolean, c: Controller, showTip: () -> Un
             Kind.SLIDER -> OptionSlider(o, on, c)
             // Joshua: sliders for the three "Additional Pokemon" counters only; other counters keep - and +.
             Kind.SPINNER -> if (o.id in SLIDER_COUNTERS) OptionSlider(o, on, c) else {
-                OutlinedButton({ c.setOption(o.id, o.value - 1) }, enabled = on && o.value > o.min) { Text("-") }
+                OutlinedButton({ c.setOption(o.id, o.value - 1) }, Modifier.semantics { contentDescription = "Less, ${o.label}" }, enabled = on && o.value > o.min) { Text("-") }
                 Text(o.value.toString(), Modifier.padding(horizontal = 16.dp))
-                OutlinedButton({ c.setOption(o.id, o.value + 1) }, enabled = on && o.value < o.max) { Text("+") }
+                OutlinedButton({ c.setOption(o.id, o.value + 1) }, Modifier.semantics { contentDescription = "More, ${o.label}" }, enabled = on && o.value < o.max) { Text("+") }
                 Spacer(Modifier.weight(1f))
             }
             Kind.CHOICE -> PickButton(o.choices.getOrElse(o.value) { "-" }, pick, Modifier.weight(1f), on, o.label, "▼")
