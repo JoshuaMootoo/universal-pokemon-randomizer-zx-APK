@@ -20,6 +20,15 @@ class LicencesTest {
         }
     }
 
+    @Test fun joiningLinesChangesOnlySpaces() {
+        for (p in listOf(LICENCE, THIRD_PARTY)) {
+            val t = Licences.text(p)
+            assertEquals(t.filterNot { it.isWhitespace() }, Licences.paragraphs(t).joinToString("").filterNot { it.isWhitespace() })
+        }
+        val long = "a".repeat(50)
+        assertEquals(listOf("$long b", "c\nd"), Licences.paragraphs("  $long\nb\n\nc\nd\n"))
+    }
+
     @Test fun backFromLicences() {
         assertEquals(ABOUT, parentOf(LICENCE))
         assertEquals(ABOUT, parentOf(THIRD_PARTY))

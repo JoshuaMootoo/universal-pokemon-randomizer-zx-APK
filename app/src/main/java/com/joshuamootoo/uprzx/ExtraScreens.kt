@@ -181,11 +181,10 @@ internal fun AboutPage(version: String, modifier: Modifier, back: () -> Unit, go
 
 @Composable
 internal fun LicencePage(page: String, modifier: Modifier, back: () -> Unit) = Column(modifier) {
-    // Split into paragraphs, so only what is on screen is laid out.
-    val parts = remember(page) { Licences.text(page).split(Regex("\n\\s*\n")) }
+    val parts = remember(page) { Licences.paragraphs(Licences.text(page)) }
     PageTitle(page, back)
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(parts) { Text(it.trim('\n'), style = MaterialTheme.typography.bodySmall) }
+        items(parts) { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
 }
 

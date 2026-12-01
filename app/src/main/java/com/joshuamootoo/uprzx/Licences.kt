@@ -9,15 +9,11 @@ import uprzx.core.Engine
 
 object Licences {
     /** The same text for a narrow screen: lines that were only broken to fit 80 columns are joined again. */
-    fun paragraphs(text: String): List<String> = text.split(Regex("
-\s*
-")).map { block ->
+    fun paragraphs(text: String): List<String> = text.split(Regex("\\n\\s*\\n")).map { block ->
         val lines = block.lines().map { it.trim() }.filter { it.isNotEmpty() }
         lines.drop(1).fold(lines.firstOrNull() ?: "") { done, line ->
-            val broken = done.substringAfterLast('
-').length >= 50 && !line.startsWith("- ")
-            done + (if (broken) " " else "
-") + line
+            val broken = done.substringAfterLast('\n').length >= 50 && !line.startsWith("- ")
+            done + (if (broken) " " else "\n") + line
         }
     }
 

@@ -1,14 +1,16 @@
 UPR ZX for Android (unofficial) contains or builds on the work of these people and projects.
 
 RANDOMIZER (GNU General Public License, version 3 or later)
-Universal Pokemon Randomizer ZX, by Ajarmar, with significant contributions from darkeye and cleartonic, and contributors.
-Universal Pokemon Randomizer, by Dabomstew.
+- Universal Pokemon Randomizer ZX, by Ajarmar, with significant contributions from darkeye and cleartonic, and contributors.
+- Universal Pokemon Randomizer, by Dabomstew.
+
 Code from or based on, as credited in the source files:
 - pk3DS, copyright (C) Kaphotics
 - pokemon-x-y-icons, copyright (C) CatTrinket
 - blz.c, copyright (C) 2011 CUE
 - PPTXT, copyright (C) SCV?
 - thenewpoketext, copyright (C) loadingNOW
+
 The changes made for Android are listed in docs/ENGINE_CHANGES.md in the source code.
 
 ANDROID LIBRARIES (Apache License, version 2.0)
@@ -18,6 +20,7 @@ ANDROID LIBRARIES (Apache License, version 2.0)
 - JSpecify annotations, copyright The JSpecify Authors
 
 DSDECMP-JAVA (modified), used in the randomizer
+
 Copyright (c) 2010 Nick Kraayenbrink
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
