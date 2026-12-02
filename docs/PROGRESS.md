@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 9, release. Joshua on the final signed 1.0.0 (commit 4df0ea6, SHA-256 14e0aa4f...), 2026-12-02: "1.0.0 works fine". Remaining: draft release, then publish on Joshua's OK
+**Current phase:** none. Phase 9 (release) is done: 1.0.0 published 2026-12-02 01:55 on Joshua's "yeah make it publick", tag v1.0.0 = commit 4df0ea6, the latest release. All phases of BUILD_SPEC are done
 **Last updated:** 2026-12-01
 **Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -52,7 +52,9 @@ A slip: commit 1170528 did not compile and was on `master` for a few minutes (fi
 
 Joshua's phone (2026-12-01 23:46): Joshua uninstalled the test version; the signed 1.0.0 installs cleanly, and the installed APK has the SHA-256 above. 2026-12-02 00:19: the final 1.0.0 (versionCode 12, commit 118ea52, SHA-256 a8b97d5c...) installed over it as an update, so updating between signed versions works. After Joshua's screen changes the final build is commit 4df0ea6 (SHA-256 14e0aa4f...), installed as an update. Joshua: "1.0.0 works fine".
 
-NOT VERIFIED: a download from the releases page; running on Android 8 itself.
+The published APK, downloaded again from GitHub, has SHA-256 14e0aa4f..., the file Joshua tried.
+
+NOT VERIFIED: a download through a phone's browser and install from there
 
 ## Phase 8 — status (2026-12-01)
 0.8.0 (Joshua, after Phase 8: "could there also be an option to share a randomised rom"): Share button for the saved game (the file in the output folder itself, read permission only, nothing copied). Not for LayeredFS folders or batches. Emulator: the share sheet shows the file, Android grants the chosen app (Quick Share) read access to exactly that file, and a deleted file gives a message. NOT VERIFIED: another app or device actually receiving the file; `AppFlowDeviceTest` was not rerun.
