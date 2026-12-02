@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -190,17 +191,54 @@ internal fun LicencePage(page: String, modifier: Modifier, back: () -> Unit) = C
 
 /** First start: the one thing the app needs before it can save anything (Joshua's request). Changed later in App settings. */
 @Composable
-internal fun WelcomePage(idle: Boolean, modifier: Modifier, choose: () -> Unit, skip: () -> Unit) = Column(modifier) {
+internal fun WelcomePage(s: UiState, idle: Boolean, modifier: Modifier, choose: () -> Unit, chooseRoms: () -> Unit, done: () -> Unit) = Column(modifier) {
     ScrollPage {
         Text("Welcome to UPR ZX for Android (unofficial)", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
         Section("Where should your randomized games go?") {
             Text("Choose a folder, or make a new one. The app saves every game and log there.")
             Text("The app can read and change everything in the folder you choose, so use one that is just for this. You can change it " +
                 "later in App settings, behind the cog.", style = MaterialTheme.typography.bodySmall)
-            Button(choose, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = idle) { Text("Choose folder") }
-            TextButton(skip) { Text("Skip for now") }
+            s.folderName?.let { Text("Chosen: $it", style = MaterialTheme.typography.titleSmall) }
+            Button(choose, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = idle) { Text(if (s.folderName == null) "Choose folder" else "Change folder") }
         }
+        Section("Where are your games? (optional)") {
+            Text("Choose the folder with your ROMs, and the app lists your games, so you can open one with a tap. The app only reads it.")
+            s.romsFolderName?.let { Text("Chosen: $it", style = MaterialTheme.typography.titleSmall) }
+            Button(chooseRoms, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = idle) { Text(if (s.romsFolderName == null) "Choose ROMs folder" else "Change ROMs folder") }
+        }
+        Button(done, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(if (s.folderName == null) "Skip for now" else "Continue") }
         Text("You need your own games. No ROMs are included, and the app never goes online.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** The games in the ROMs folder (Joshua, 1.1.0): tap to open, or open with saved settings from the drop-down. */
+@Composable
+internal fun GamesList(s: UiState, c: Controller, idle: Boolean, pickFile: () -> Unit) = Section("Your games") {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("In ${s.romsFolderName}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        TextButton({ c.scanLibrary() }, enabled = !s.libraryScanning) { Text(if (s.libraryScanning) "Looking..." else "Refresh") }
+    }
+    if (s.library.isEmpty() && !s.libraryScanning) Text("No games found in this folder.")
+    s.library.forEach { g -> key(g.uri.toString()) { GameRow(g, c, idle) } }
+    TextButton(pickFile, enabled = idle) { Text("Open a file from somewhere else") }
+}
+
+@Composable
+private fun GameRow(g: LibraryGame, c: Controller, idle: Boolean) {
+    var menu by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        PickButton(g.game?.name ?: g.fileName, { c.openFromLibrary(g, null) }, Modifier.weight(1f), idle,
+            heading = if (g.game == null) "Not recognised: ${g.fileName}" else listOf(g.folder, g.fileName).filter { it.isNotEmpty() }.joinToString("/"))
+        Box {
+            val n = g.saved.size
+            // The number of saved settings; greyed out at 0 (Joshua).
+            OutlinedButton({ menu = true }, Modifier.padding(start = 8.dp).semantics {
+                contentDescription = if (n == 0) "No saved settings" else "$n saved settings, choose one"
+            }, enabled = idle && n > 0) { Text("$n ▼") }
+            DropdownMenu(menu, { menu = false }) {
+                g.saved.forEach { name -> DropdownMenuItem({ Text(name) }, { menu = false; c.openFromLibrary(g, name) }) }
+            }
+        }
     }
 }
 

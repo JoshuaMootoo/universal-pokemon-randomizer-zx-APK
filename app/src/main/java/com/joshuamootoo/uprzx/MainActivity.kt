@@ -73,6 +73,7 @@ private fun Home(c: Controller) {
     val pickRom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) c.chooseRom(it) }
     val pickSettings = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) c.chooseSettings(it) }
     val pickUpdate = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) c.chooseUpdate(it) }
+    val pickRomsFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) c.chooseRomsFolder(it) }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) c.chooseFolder(it) }
     fun start() { if (s.batch.enabled || s.preset != null) c.startJob(context, null) else (Names.parseSeed(seedText) as? Names.SeedInput.Ok)?.let { c.startJob(context, it.seed) } }
     // The job runs whether or not notifications are allowed; without them only the progress line is missing.
@@ -95,8 +96,8 @@ private fun Home(c: Controller) {
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         if (s.engineReady && !s.welcomed && s.folderName == null)
-            WelcomePage(idle, Modifier.weight(1f), { pickFolder.launch(null) }, { c.welcomeDone() })
-        else if (page == APP_SETTINGS) AppSettingsPage(s, c, idle, Modifier.weight(1f), { page = "" }, { pickFolder.launch(null) }) { page = it }
+            WelcomePage(s, idle, Modifier.weight(1f), { pickFolder.launch(null) }, { pickRomsFolder.launch(null) }) { c.welcomeDone() }
+        else if (page == APP_SETTINGS) AppSettingsPage(s, c, idle, Modifier.weight(1f), { page = "" }, { pickFolder.launch(null) }, { pickRomsFolder.launch(null) }) { page = it }
         else if (page == NAMES) NamesPage(s, c, idle, Modifier.weight(1f)) { page = APP_SETTINGS }
         else if (page == BATCH) BatchPage(s, c, idle, Modifier.weight(1f)) { page = APP_SETTINGS }
         else if (page == ABOUT) AboutPage(c.version, Modifier.weight(1f), { page = APP_SETTINGS }) { page = it }
@@ -153,7 +154,8 @@ private fun Home(c: Controller) {
                 }
             }
 
-            Section("ROM") {
+            if (s.rom == null && s.romsFolderName != null) GamesList(s, c, idle) { pickRom.launch(arrayOf("*/*")) }
+            else Section("ROM") {
                 s.rom?.let { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         r.mascot?.let {
@@ -176,6 +178,11 @@ private fun Home(c: Controller) {
                 }
                 Button({ pickRom.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) {
                     Text(if (s.rom == null) "Choose ROM" else "Choose another ROM")
+                }
+                // With a ROMs folder, "another game" is the list (1.1.0).
+                if (s.rom != null && s.romsFolderName != null) TextButton({ c.closeRom() }, enabled = idle) { Text("Back to my games") }
+                if (s.rom == null && s.romsFolderName == null) TextButton({ pickRomsFolder.launch(null) }, enabled = idle) {
+                    Text("Choose your ROMs folder to list your games here")
                 }
             }
 

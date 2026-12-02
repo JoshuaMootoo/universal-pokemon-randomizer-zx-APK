@@ -60,7 +60,7 @@ internal fun UprzxTheme(s: UiState, content: @Composable () -> Unit) {
 
 @Composable
 internal fun AppSettingsPage(s: UiState, c: Controller, idle: Boolean, modifier: Modifier, home: () -> Unit,
-                             chooseFolder: () -> Unit, go: (String) -> Unit) {
+                             chooseFolder: () -> Unit, chooseRoms: () -> Unit, go: (String) -> Unit) {
     val phoneDark = isSystemInDarkTheme()
     Column(modifier) {
         PageTitle(APP_SETTINGS, home)
@@ -71,6 +71,15 @@ internal fun AppSettingsPage(s: UiState, c: Controller, idle: Boolean, modifier:
                     Button(chooseFolder, Modifier.fillMaxWidth(), enabled = idle) {
                         Text(if (s.folderName == null) "Choose folder" else "Change folder")
                     }
+                }
+            }
+            item {
+                Section("ROMs folder") {
+                    Text(s.romsFolderName ?: "Not chosen. Choose the folder with your games to list them on the main screen.")
+                    Button(chooseRoms, Modifier.fillMaxWidth(), enabled = idle) {
+                        Text(if (s.romsFolderName == null) "Choose ROMs folder" else "Change ROMs folder")
+                    }
+                    if (s.romsFolderName != null) TextButton({ c.forgetRomsFolder() }, enabled = idle) { Text("Stop listing my games") }
                 }
             }
             item {

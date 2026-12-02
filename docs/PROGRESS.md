@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** none. Phase 9 (release) is done: 1.0.0 published 2026-12-02 01:55 on Joshua's "yeah make it publick", tag v1.0.0 = commit 4df0ea6, the latest release. All phases of BUILD_SPEC are done
+**Current phase:** none; 1.0.0 is published. Working on 1.1.0 (Joshua, 2026-12-02: ROMs folder with a games list, "could you do this and have it as a separate release")
 **Last updated:** 2026-12-01
 **Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -35,6 +35,13 @@
 Joshua asked for a download and "what changed" page on GitHub. Ready: `CHANGELOG.md`, README install section, `tools/release/` (build from a commit, sign, check, draft release). Every new version needs a `CHANGELOG.md` section.
 Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APKs and start on the emulator, each installed over the previous one; a file in the app's storage survives the update.
 The signing key exists (Joshua, 2026-12-01). Joshua wants 1.0.0 as the main download. Publishing waits for an OK in words.
+
+## 1.1.0 — status (2026-12-02)
+ROMs folder (read-only persisted permission) and a games list on the main screen: tap to open, a greyed "0" or the number of saved settings with a drop-down to open the game with one of them (Joshua's design). `RomCatalog` names games from their first bytes with the engine's own tables and header checks; `GameLibrary` lists the folder (3 levels) and remembers names until a file changes. No engine change.
+
+Results: `RomCatalogTest` names all 28 of Joshua's ROMs exactly as the engine does (baseline.tsv romName and generation); random data and a bad CIA header are not games. Emulator: welcome page, list with a subfolder and an unrecognised file, open, save settings, count goes to 1, open with saved settings from the drop-down, randomize, back to the list, refresh, change and forget the folder, unrecognised file gives the engine's message, output folder and ROMs folder the same and then different (the read permission is kept).
+
+NOT VERIFIED: on Joshua's phone; folders on SD cards or cloud storage; very large folders.
 
 ## Phase 9 — status (2026-12-01)
 Version 1.0.0 (versionCode 12; a first build with versionCode 11 from 27e6f73 is the one the results below are about. After it, Settings, Options and Seed became tabs shown once a game is open, the option categories drop-downs (tried as tabs first), the log file became optional (App settings, on by default) and the output folder moved: asked for at the first start, changed in App settings, checked by hand on the emulator with skip, cancel, restart, change and a deleted folder). No file in `src/` changed. R8 stays off.

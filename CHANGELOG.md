@@ -4,6 +4,12 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
+## 1.1.0 (2026-12-02)
+
+- NEW: A ROMs folder. Choose the folder with your games, at the first start or in App settings, and the main screen lists them by name: tap one to open it.
+- NEW: Next to each game, the number of settings saved for it. Pick one from its drop-down to open the game with those settings.
+- The app only reads the ROMs folder. Games stored elsewhere can still be opened with "Open a file from somewhere else".
+
 ## 1.0.0 (2026-12-02)
 
 The first release. Randomizes every game the PC version supports, generations 1 to 7, on your phone.

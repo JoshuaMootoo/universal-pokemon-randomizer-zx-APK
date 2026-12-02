@@ -85,6 +85,10 @@ data class UiState(
     val options: List<OptionModel.Section> = emptyList(),
     val limit: LimitUi? = null,
     val folderName: String? = null,
+    /** The ROMs folder (1.1.0), read only, and the games in it. */
+    val romsFolderName: String? = null,
+    val library: List<LibraryGame> = emptyList(),
+    val libraryScanning: Boolean = false,
     /** False until the first start's folder question has been answered or skipped. */
     val welcomed: Boolean = true,
     val warnings: List<String> = emptyList(),
@@ -152,7 +156,8 @@ class Controller(private val app: Application) {
                 outDir.mkdirs()
                 val notice = recoverInterruptedJob()
                 val folder = restoreFolder()
-                _state.update { it.copy(engineReady = true, stage = null, folderName = folder, notice = notice) }
+                _state.update { it.copy(engineReady = true, stage = null, folderName = folder, notice = notice, romsFolderName = restoreRomsFolder()) }
+                scanLibrary()
             } catch (t: Throwable) {
                 _state.update { it.copy(stage = null, error = error("The randomizer could not start.", t)) }
             }
@@ -177,6 +182,76 @@ class Controller(private val app: Application) {
     }
 
     private fun folderUri(): Uri? = prefs.getString("folder", null)?.let { Uri.parse(it) }
+
+    private fun romsUri(): Uri? = prefs.getString("romsFolder", null)?.let { Uri.parse(it) }
+
+    private fun restoreRomsFolder(): String? {
+        val uri = romsUri() ?: return null
+        if (resolver.persistedUriPermissions.none { it.uri == uri && it.isReadPermission }) return null
+        return Saf.displayName(resolver, Saf.folderDocument(uri))
+    }
+
+    /** Listing a folder and reading the start of each file, on its own thread so the randomizer is never kept waiting. */
+    private val libraryThread = Executors.newSingleThreadExecutor { r -> Thread(null, r, "uprzx-library") }
+    private val libraryCache = File(app.noBackupFilesDir, "library.tsv")
+
+    fun scanLibrary() {
+        if (_state.value.romsFolderName == null) {
+            _state.update { it.copy(library = emptyList()) }
+            return
+        }
+        val uri = romsUri() ?: return
+        _state.update { it.copy(libraryScanning = true) }
+        libraryThread.execute {
+            val games = try {
+                GameLibrary.scan(resolver, uri, libraryCache) { store.list(it) }
+            } catch (_: Exception) {
+                null // the folder went away: the list says so
+            }
+            _state.update { it.copy(library = games ?: emptyList(), libraryScanning = false,
+                romsFolderName = if (games == null) null else it.romsFolderName) }
+        }
+    }
+
+    /** The saved settings counts change without a new scan. */
+    private fun refreshLibraryCounts() = _state.update { s ->
+        s.copy(library = s.library.map { g -> g.copy(saved = g.game?.let { store.list(it.name) } ?: emptyList()) })
+    }
+
+    fun chooseRomsFolder(uri: Uri) = submit("Opening the folder", "That folder could not be used.") {
+        resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val old = romsUri()
+        if (old != null && old != uri && old != folderUri()) {
+            try { resolver.releasePersistableUriPermission(old, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
+        }
+        prefs.edit().putString("romsFolder", uri.toString()).apply()
+        _state.update { it.copy(romsFolderName = Saf.displayName(resolver, Saf.folderDocument(uri)) ?: "Chosen folder") }
+        libraryCache.delete()
+        scanLibrary()
+    }
+
+    fun forgetRomsFolder() {
+        val old = romsUri()
+        if (old != null && old != folderUri()) {
+            try { resolver.releasePersistableUriPermission(old, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
+        }
+        prefs.edit().remove("romsFolder").apply()
+        libraryCache.delete()
+        _state.update { it.copy(romsFolderName = null, library = emptyList()) }
+    }
+
+    /** A game from the list, with one of its saved settings if [saved] is given. */
+    fun openFromLibrary(game: LibraryGame, saved: String?) = submit("Copying the ROM", "The ROM could not be loaded.") {
+        openRom(game.uri)
+        if (saved != null) applySaved(saved)
+    }
+
+    /** Back to the games list. The options go with the game, as when the game is closed after saving. */
+    fun closeRom() = submit("Closing the game", "The game could not be closed.") {
+        closeLoaded()
+        unload()
+        _state.update { it.copy(result = null) }
+    }
 
     private fun restoreFolder(): String? {
         val uri = folderUri() ?: return null
@@ -429,15 +504,18 @@ class Controller(private val app: Application) {
         resolver.takePersistableUriPermission(uri, flags)
         val old = folderUri()
         if (old != null && old != uri) {
-            try { resolver.releasePersistableUriPermission(old, flags) } catch (_: SecurityException) { }
+            // If the old output folder is also the ROMs folder, keep reading it.
+            val release = if (old == romsUri()) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else flags
+            try { resolver.releasePersistableUriPermission(old, release) } catch (_: SecurityException) { }
         }
         prefs.edit().putString("folder", uri.toString()).apply()
         val name = Saf.displayName(resolver, Saf.folderDocument(uri)) ?: "Chosen folder"
-        welcomeDone()
         _state.update { it.copy(folderName = name) }
     }
 
-    fun chooseRom(uri: Uri) = submit("Copying the ROM", "The ROM could not be loaded.") {
+    fun chooseRom(uri: Uri) = submit("Copying the ROM", "The ROM could not be loaded.") { openRom(uri) }
+
+    private fun openRom(uri: Uri) {
         val display = Saf.displayName(resolver, uri) ?: "rom.bin"
         val header = open(uri).use { Streams.head(it, 0x104) }
         val ctr = Names.looksLike3DS(display, header)
@@ -505,7 +583,7 @@ class Controller(private val app: Application) {
         refreshSaved()
         if (preset != null) {
             applyPreset()
-            if (_state.value.preset?.ready == true) return@submit
+            if (_state.value.preset?.ready == true) return
             throw AppException(Names.plain(Engine.bundle().getString("PresetLoadDialog.notRequiredROM"))
                 .replaceFirst("%s", preset!!.romName).replaceFirst("%s", _state.value.rom!!.name))
         }
@@ -640,11 +718,14 @@ class Controller(private val app: Application) {
     private fun game(): String = _state.value.rom?.name ?: throw AppException("Choose a ROM first.")
 
     private fun refreshSaved() {
+        refreshLibraryCounts()
         val names = _state.value.rom?.let { store.list(it.name) } ?: emptyList()
         _state.update { it.copy(saved = names) }
     }
 
-    fun loadSaved(name: String) = submit("Loading the settings", "The saved settings could not be loaded.") {
+    fun loadSaved(name: String) = submit("Loading the settings", "The saved settings could not be loaded.") { applySaved(name) }
+
+    private fun applySaved(name: String) {
         val file = store.get(game(), name)
         RomJob.readSettings(file)
         file.copyTo(settingsFile, overwrite = true)
