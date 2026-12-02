@@ -9,7 +9,7 @@ This is not made or supported by the Universal Pokemon Randomizer ZX team. Pleas
 # Install
 
 1. On your phone, open the [releases page](https://github.com/JoshuaMootoo/universal-pokemon-randomizer-zx-APK/releases) and download the `.apk` of the newest version.
-2. Open the downloaded file. Android asks you once to allow installs from the browser or file app you used ("Install unknown apps"). Allow it, go back, and tap **Install**.
+2. Open the downloaded file. Android asks you once to allow installs from the browser or file app you used ("Install unknown apps"). Allow it, go back, and tap **Install**. Google Play Protect may say it has not seen this app before and offer to scan it: let it scan, then install.
 3. Open **UPR ZX for Android (unofficial)**, choose a folder for your randomized games, and pick your ROM.
 
 # What you need

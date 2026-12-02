@@ -54,7 +54,9 @@ Joshua's phone (2026-12-01 23:46): Joshua uninstalled the test version; the sign
 
 The published APK, downloaded again from GitHub, has SHA-256 14e0aa4f..., the file Joshua tried.
 
-NOT VERIFIED: a download through a phone's browser and install from there
+Joshua (2026-12-02): downloaded and installed from the releases page in the phone's browser; Play Protect scanned the unknown app and passed it.
+
+NOT VERIFIED: Android 8 itself
 
 ## Phase 8 — status (2026-12-01)
 0.8.0 (Joshua, after Phase 8: "could there also be an option to share a randomised rom"): Share button for the saved game (the file in the output folder itself, read permission only, nothing copied). Not for LayeredFS folders or batches. Emulator: the share sheet shows the file, Android grants the chosen app (Quick Share) read access to exactly that file, and a deleted file gives a message. NOT VERIFIED: another app or device actually receiving the file; `AppFlowDeviceTest` was not rerun.
