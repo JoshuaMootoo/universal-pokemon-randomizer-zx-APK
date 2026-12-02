@@ -166,8 +166,6 @@ private fun Home(c: Controller) {
                 Button({ pickRom.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) {
                     Text(if (s.rom == null) "Choose ROM" else "Choose another ROM")
                 }
-                // A premade seed can be chosen first: it says which game it needs.
-                if (s.rom == null && s.preset == null) PickButton("Use a premade seed", { page = PRESET }, Modifier.fillMaxWidth(), idle)
             }
 
             s.preset?.let { p ->
