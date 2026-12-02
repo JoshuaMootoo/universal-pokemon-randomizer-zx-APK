@@ -166,6 +166,8 @@ private fun Home(c: Controller) {
                 Button({ pickRom.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) {
                     Text(if (s.rom == null) "Choose ROM" else "Choose another ROM")
                 }
+                // A premade seed can be chosen first: it says which game it needs.
+                if (s.rom == null && s.preset == null) PickButton("Use a premade seed", { page = PRESET }, Modifier.fillMaxWidth(), idle)
             }
 
             s.preset?.let { p ->
@@ -179,7 +181,8 @@ private fun Home(c: Controller) {
                 }
             }
 
-            if (s.preset == null) Section("Settings") {
+            // Settings and seed belong to a game (Joshua): shown once one is open.
+            if (s.preset == null && s.rom != null) Section("Settings") {
                 Text(when {
                     s.settingsName != null -> s.settingsName + if (s.optionsChanged) " (changed)" else ""
                     s.optionsChanged -> "Your own options"
@@ -200,7 +203,7 @@ private fun Home(c: Controller) {
                 s.options.forEach { o -> PickButton(o.title, { page = o.title }, Modifier.fillMaxWidth()) }
             }
 
-            if (s.preset == null) Section("Seed") {
+            if (s.preset == null && s.rom != null) Section("Seed") {
                 if (s.batch.enabled) Text("Batch randomizing is on: each game gets its own random seed.")
                 else OutlinedTextField(seedText, { seedText = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = idle,
                     label = { Text("Leave empty for a random seed") },
