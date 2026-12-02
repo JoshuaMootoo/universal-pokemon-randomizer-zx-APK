@@ -77,6 +77,9 @@ internal fun AppSettingsPage(s: UiState, c: Controller, idle: Boolean, modifier:
                 Section("Randomizing") {
                     PickButton(NAMES, { go(NAMES) }, Modifier.fillMaxWidth())
                     PickButton(BATCH, { go(BATCH) }, Modifier.fillMaxWidth(), heading = if (s.batch.enabled) "On, ${s.batch.count} games" else "Off")
+                    Switchable("Save a log file with each game", s.saveLog) { c.setSaveLog(it) }
+                    Text("The log lists everything that was randomized. Batch randomizing has its own switch, and race mode never saves one.",
+                        style = MaterialTheme.typography.bodySmall)
                     Switchable("Close the game and its options after saving", s.unload) { c.setUnload(it) }
                 }
             }

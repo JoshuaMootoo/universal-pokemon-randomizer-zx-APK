@@ -37,7 +37,7 @@ Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APK
 The signing key exists (Joshua, 2026-12-01). Joshua wants 1.0.0 as the main download. Publishing waits for an OK in words.
 
 ## Phase 9 — status (2026-12-01)
-Version 1.0.0 (versionCode 12; a first build with versionCode 11 from 27e6f73 is the one the results below are about. After it, only the output folder moved: asked for at the first start, changed in App settings, checked by hand on the emulator with skip, cancel, restart, change and a deleted folder). No file in `src/` changed. R8 stays off.
+Version 1.0.0 (versionCode 12; a first build with versionCode 11 from 27e6f73 is the one the results below are about. After it, the log file became optional (App settings, on by default) and the output folder moved: asked for at the first start, changed in App settings, checked by hand on the emulator with skip, cancel, restart, change and a deleted folder). No file in `src/` changed. R8 stays off.
 
 Done: the whole GPL and other people's licences inside the app (About), README with what is needed, changelog, GitHub Actions build (`.github/workflows/build.yml`), release script marks 1.0.0 and later as the latest release. Signed APK SHA-256 86719b8f..., certificate f5483ccf... (`tools/release/certificate-sha256.txt`).
 

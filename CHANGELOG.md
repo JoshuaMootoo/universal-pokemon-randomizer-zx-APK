@@ -4,7 +4,7 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
-## 1.0.0 (2026-12-01)
+## 1.0.0 (2026-12-02)
 
 The first release. Randomizes every game the PC version supports, generations 1 to 7, on your phone.
 
@@ -15,7 +15,7 @@ The first release. Randomizes every game the PC version supports, generations 1 
 - Share a randomized game, a preset or settings. Colour themes, light and dark.
 - No ads, no accounts, no internet permission. Free software under the GPLv3.
 
-New since 0.8.0: the output folder is chosen the first time you start the app, and changed in App settings, and App settings, About has the whole licence and the credits for other people's work.
+New since 0.8.0: a switch to save games without the log file. The output folder is chosen the first time you start the app, and changed in App settings, and App settings, About has the whole licence and the credits for other people's work.
 
 ## 0.8.0 (2026-12-01)
 

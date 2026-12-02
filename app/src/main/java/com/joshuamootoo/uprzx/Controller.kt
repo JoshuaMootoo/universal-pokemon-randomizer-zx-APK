@@ -99,6 +99,8 @@ data class UiState(
     val batch: BatchSettings = BatchSettings(),
     /** Desktop "Unload Game After Randomizing". */
     val unload: Boolean = false,
+    /** Save the log next to the game. A batch has its own switch, as on desktop. */
+    val saveLog: Boolean = true,
     val preset: PresetUi? = null,
     /** A batch is running and can be stopped between two games. */
     val canStop: Boolean = false, val stopping: Boolean = false,
@@ -110,7 +112,7 @@ class Controller(private val app: Application) {
     private val _state = MutableStateFlow(UiState(theme = prefs.getString("theme", null),
         brightness = Brightness.entries.firstOrNull { it.name == prefs.getString("brightness", null) } ?: Brightness.AUTO,
         outputKind = OutputKind.entries.firstOrNull { it.name == prefs.getString("outputKind", null) } ?: OutputKind.FILE,
-        welcomed = prefs.getBoolean("welcomed", false), unload = prefs.getBoolean("unload", false), batch = BatchSettings().let { d -> BatchSettings(
+        saveLog = prefs.getBoolean("saveLog", true), welcomed = prefs.getBoolean("welcomed", false), unload = prefs.getBoolean("unload", false), batch = BatchSettings().let { d -> BatchSettings(
             prefs.getBoolean("batch.enabled", d.enabled), prefs.getBoolean("batch.logs", d.logs), prefs.getBoolean("batch.advance", d.advance),
             prefs.getInt("batch.count", d.count), prefs.getInt("batch.start", d.start), prefs.getString("batch.prefix", d.prefix)!!) }))
     val names = NamesDraft()
@@ -219,6 +221,11 @@ class Controller(private val app: Application) {
     fun welcomeDone() {
         prefs.edit().putBoolean("welcomed", true).apply()
         _state.update { it.copy(welcomed = true) }
+    }
+
+    fun setSaveLog(on: Boolean) {
+        prefs.edit().putBoolean("saveLog", on).apply()
+        _state.update { it.copy(saveLog = on) }
     }
 
     fun setUnload(on: Boolean) {
@@ -808,7 +815,7 @@ class Controller(private val app: Application) {
                     onStage = { stage(step + it); onStage(step + it) },
                     onCreated = { marker.appendText(it.key + "\n") },
                     onSeed = { usedSeed = it }, kind = kind,
-                    outputName = batch?.let { it.name(it.start.toLong() + made) }, saveLog = batch?.logs ?: true)
+                    outputName = batch?.let { it.name(it.start.toLong() + made) }, saveLog = batch?.logs ?: _state.value.saveLog)
                 marker.delete() // only now is this game complete
                 made++
                 closeLoaded() // the engine changed its data: the next run starts from a fresh load
