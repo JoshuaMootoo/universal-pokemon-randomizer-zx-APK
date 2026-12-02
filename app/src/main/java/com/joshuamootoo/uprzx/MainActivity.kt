@@ -57,8 +57,8 @@ private fun Home(c: Controller) {
     var seedText by rememberSaveable { mutableStateOf("") }
     /** 0 Settings, 1 Options, 2 Seed. */
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    /** Option category tab; kept here so it survives switching to Settings or Seed. */
-    var category by rememberSaveable { mutableIntStateOf(0) }
+    /** Open option category, or -1; kept here so it survives switching to Settings or Seed. */
+    var category by rememberSaveable { mutableIntStateOf(-1) }
     var askNotifications by rememberSaveable { mutableStateOf(true) }
     val seed = Names.parseSeed(seedText)
     val idle = s.engineReady && s.stage == null

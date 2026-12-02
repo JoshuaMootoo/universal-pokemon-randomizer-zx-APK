@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import uprzx.core.options.OptionModel
 import uprzx.core.options.OptionModel.Kind
@@ -49,15 +50,16 @@ internal fun OptionsPage(page: String, s: UiState, c: Controller, idle: Boolean,
     }
 }
 
-/** Options tab of the main screen: the desktop categories as tabs (Joshua), the chosen one's options below. */
+/** Options tab of the main screen: the categories as drop-downs (Joshua), one open at a time; -1 = none. */
 @Composable
 internal fun OptionCategories(s: UiState, c: Controller, idle: Boolean, category: Int, choose: (Int) -> Unit, search: () -> Unit) {
-    val i = category.coerceIn(0, (s.options.size - 1).coerceAtLeast(0))
     PickButton("Search options", search, Modifier.fillMaxWidth())
-    PrimaryScrollableTabRow(i, edgePadding = 0.dp) {
-        s.options.forEachIndexed { n, o -> Tab(n == i, { choose(n) }, text = { Text(o.title) }) }
+    s.options.forEachIndexed { n, o ->
+        val open = n == category
+        PickButton(o.title, { choose(if (open) -1 else n) },
+            Modifier.fillMaxWidth().semantics { stateDescription = if (open) "Open" else "Closed" }, arrow = if (open) "▲" else "▼")
+        if (open) OptionGroups(o.groups.map { it.title to it }, s, c, idle)
     }
-    OptionGroups(s.options.getOrNull(i)?.groups.orEmpty().map { it.title to it }, s, c, idle)
 }
 
 /** Groups of options as cards, with the help, list and Limit Pokemon dialogs they open. */
