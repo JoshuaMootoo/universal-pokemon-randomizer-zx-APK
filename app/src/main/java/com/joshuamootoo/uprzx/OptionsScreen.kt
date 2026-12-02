@@ -32,28 +32,46 @@ import kotlin.math.roundToInt
 
 const val SEARCH = "Search"
 
+/** The search page. The categories themselves are tabs on the main screen (OptionCategories). */
 @Composable
 internal fun OptionsPage(page: String, s: UiState, c: Controller, idle: Boolean, modifier: Modifier, go: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    var tip by remember { mutableStateOf<Option?>(null) }
-    var picking by rememberSaveable { mutableStateOf<String?>(null) }
-    var limiting by rememberSaveable { mutableStateOf(false) }
-
-    val groups: List<Pair<String, OptionModel.Group>> = if (page == SEARCH) OptionSearch.find(s.options, query)
+    val groups = if (page == SEARCH) OptionSearch.find(s.options, query)
         else s.options.firstOrNull { it.title == page }?.groups.orEmpty().map { it.title to it }
-
     Column(modifier) {
         PageTitle(page) { go("") }
         if (page == SEARCH) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             singleLine = true, label = { Text("Type part of an option's name") })
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (page == SEARCH && query.isNotBlank() && groups.isEmpty()) item { Text("No option found for this game.") }
-            items(groups, key = { it.first + it.second.options.first().id }) { (title, g) ->
-                Section(title) {
-                    g.options.forEach { o ->
-                        OptionRow(o, idle, c, { tip = o }, { picking = o.id })
-                        if (o.id == "limitPokemonCheckBox") PickButton("Choose generations", { limiting = true }, Modifier.fillMaxWidth(), idle && s.limit?.on == true)
-                    }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (page == SEARCH && query.isNotBlank() && groups.isEmpty()) Text("No option found for this game.")
+            OptionGroups(groups, s, c, idle)
+        }
+    }
+}
+
+/** Options tab of the main screen: the desktop categories as tabs (Joshua), the chosen one's options below. */
+@Composable
+internal fun OptionCategories(s: UiState, c: Controller, idle: Boolean, category: Int, choose: (Int) -> Unit, search: () -> Unit) {
+    val i = category.coerceIn(0, (s.options.size - 1).coerceAtLeast(0))
+    PickButton("Search options", search, Modifier.fillMaxWidth())
+    PrimaryScrollableTabRow(i, edgePadding = 0.dp) {
+        s.options.forEachIndexed { n, o -> Tab(n == i, { choose(n) }, text = { Text(o.title) }) }
+    }
+    OptionGroups(s.options.getOrNull(i)?.groups.orEmpty().map { it.title to it }, s, c, idle)
+}
+
+/** Groups of options as cards, with the help, list and Limit Pokemon dialogs they open. */
+@Composable
+private fun OptionGroups(groups: List<Pair<String, OptionModel.Group>>, s: UiState, c: Controller, idle: Boolean) {
+    var tip by remember { mutableStateOf<Option?>(null) }
+    var picking by rememberSaveable { mutableStateOf<String?>(null) }
+    var limiting by rememberSaveable { mutableStateOf(false) }
+    groups.forEach { (title, g) ->
+        key(title + g.options.first().id) {
+            Section(title) {
+                g.options.forEach { o ->
+                    OptionRow(o, idle, c, { tip = o }, { picking = o.id })
+                    if (o.id == "limitPokemonCheckBox") PickButton("Choose generations", { limiting = true }, Modifier.fillMaxWidth(), idle && s.limit?.on == true)
                 }
             }
         }

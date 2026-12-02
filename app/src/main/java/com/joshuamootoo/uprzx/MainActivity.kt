@@ -57,6 +57,8 @@ private fun Home(c: Controller) {
     var seedText by rememberSaveable { mutableStateOf("") }
     /** 0 Settings, 1 Options, 2 Seed. */
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    /** Option category tab; kept here so it survives switching to Settings or Seed. */
+    var category by rememberSaveable { mutableIntStateOf(0) }
     var askNotifications by rememberSaveable { mutableStateOf(true) }
     val seed = Names.parseSeed(seedText)
     val idle = s.engineReady && s.stage == null
@@ -205,9 +207,8 @@ private fun Home(c: Controller) {
                 }
             }
 
-            if (s.options.isNotEmpty() && s.preset == null && tab == 1) Section("") {
-                PickButton("Search options", { page = SEARCH }, Modifier.fillMaxWidth())
-                s.options.forEach { o -> PickButton(o.title, { page = o.title }, Modifier.fillMaxWidth()) }
+            if (s.options.isNotEmpty() && s.preset == null && tab == 1) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OptionCategories(s, c, idle, category, { category = it }) { page = SEARCH }
             }
 
             if (s.preset == null && s.rom != null && tab == 2) Section("") {
