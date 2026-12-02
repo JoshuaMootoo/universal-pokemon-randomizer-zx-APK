@@ -50,7 +50,7 @@ Results:
 
 A slip: commit 1170528 did not compile and was on `master` for a few minutes (fixed in 27e6f73).
 
-Joshua's phone (2026-12-01 23:46): Joshua uninstalled the test version; the signed 1.0.0 installs cleanly, and the installed APK has the SHA-256 above. Joshua's smoke test is next.
+Joshua's phone (2026-12-01 23:46): Joshua uninstalled the test version; the signed 1.0.0 installs cleanly, and the installed APK has the SHA-256 above. 2026-12-02 00:19: the final 1.0.0 (versionCode 12, commit 118ea52, SHA-256 a8b97d5c...) installed over it as an update, so updating between signed versions works. Joshua's smoke test is next.
 
 NOT VERIFIED: a download from the releases page; running on Android 8 itself.
 
