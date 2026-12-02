@@ -39,7 +39,7 @@ internal fun SavedSettingsPage(s: UiState, c: Controller, idle: Boolean, modifie
         PageTitle(SAVED, home)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
-                Section(s.rom?.name ?: "") {
+                Section(s.rom?.name?.let { GameNames.shown(it).title } ?: "") {
                     Button({ saving = true }, Modifier.fillMaxWidth(), enabled = idle) { Text("Save the current options") }
                     Button(import, Modifier.fillMaxWidth(), enabled = idle) { Text("Import a settings file") }
                     if (s.saved.isEmpty()) Text("Nothing is saved for this game yet.")

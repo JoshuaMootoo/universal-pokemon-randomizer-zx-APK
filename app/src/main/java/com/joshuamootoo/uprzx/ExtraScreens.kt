@@ -231,8 +231,9 @@ internal fun GamesBar(s: UiState, c: Controller, idle: Boolean, pickFile: () -> 
 private fun GameRow(g: LibraryGame, c: Controller, idle: Boolean) {
     var menu by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        PickButton(g.game?.name ?: g.fileName, { c.openFromLibrary(g, null) }, Modifier.weight(1f), idle,
-            heading = if (g.game == null) "Not recognised: ${g.fileName}" else listOf(g.folder, g.fileName).filter { it.isNotEmpty() }.joinToString("/"))
+        val shown = g.game?.let { GameNames.shown(it.name) }
+        PickButton(shown?.title ?: g.fileName, { c.openFromLibrary(g, null) }, Modifier.weight(1f), idle,
+            heading = if (shown == null) "Not recognised: ${g.fileName}" else listOf(shown.details, g.folder).filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { null })
         Box {
             val n = g.saved.size
             // The number of saved settings; greyed out at 0 (Joshua).

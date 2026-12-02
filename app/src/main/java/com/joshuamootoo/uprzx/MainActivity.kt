@@ -163,7 +163,9 @@ private fun Home(c: Controller) {
                             Image(it.asImageBitmap(), "A Pokemon from this game", Modifier.size(80.dp), filterQuality = FilterQuality.None)
                         }
                         Column {
-                            Text(r.name, style = MaterialTheme.typography.titleMedium)
+                            val shown = GameNames.shown(r.name)
+                            Text(shown.title, style = MaterialTheme.typography.titleMedium)
+                            if (shown.details.isNotEmpty()) Text(shown.details)
                             Text("${r.code}, generation ${r.generation}")
                             Text("Support: " + if (r.valid) r.support else "Unofficial ROM")
                         }
@@ -190,7 +192,7 @@ private fun Home(c: Controller) {
 
             s.preset?.let { p ->
                 Section(PRESET) {
-                    Text("Game: ${p.romName}")
+                    Text("Game: " + GameNames.shown(p.romName).let { if (it.details.isEmpty()) it.title else "${it.title} (${it.details})" })
                     Text("Seed: ${p.seed}")
                     Text(if (p.ready) "Ready. The options are fixed by the premade seed." else "Choose this game to continue.")
                     p.warning?.let { Warning(it) }

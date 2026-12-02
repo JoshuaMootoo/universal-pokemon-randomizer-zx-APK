@@ -39,6 +39,8 @@ The signing key exists (Joshua, 2026-12-01). Joshua wants 1.0.0 as the main down
 ## 1.1.0 — status (2026-12-02)
 ROMs folder (read-only persisted permission) and a games list on the main screen: tap to open, a greyed "0" or the number of saved settings with a drop-down to open the game with one of them (Joshua's design). `RomCatalog` names games from their first bytes with the engine's own tables and header checks; `GameLibrary` lists the folder (3 levels) and remembers names until a file changes. No engine change.
 
+Shown names (`GameNames`, Joshua): "Pokemon Emerald" with "USA" as details; `GameNamesTest` covers every name in the engine tables.
+
 Results: `RomCatalogTest` names all 28 of Joshua's ROMs exactly as the engine does (baseline.tsv romName and generation); random data and a bad CIA header are not games. Emulator: welcome page, list with a subfolder and an unrecognised file, open, save settings, count goes to 1, open with saved settings from the drop-down, randomize, back to the list, refresh, change and forget the folder, unrecognised file gives the engine's message, output folder and ROMs folder the same and then different (the read permission is kept).
 
 NOT VERIFIED: on Joshua's phone; folders on SD cards or cloud storage; very large folders.
