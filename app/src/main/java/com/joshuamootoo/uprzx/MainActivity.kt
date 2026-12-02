@@ -26,6 +26,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -59,6 +63,9 @@ private fun Home(c: Controller) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     /** Open option category, or -1; kept here so it survives switching to Settings or Seed. */
     var category by rememberSaveable { mutableIntStateOf(-1) }
+    val homeScroll = rememberScrollState()
+    var homeContent by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val scope = rememberCoroutineScope()
     var askNotifications by rememberSaveable { mutableStateOf(true) }
     val seed = Names.parseSeed(seedText)
     val idle = s.engineReady && s.stage == null
@@ -105,7 +112,7 @@ private fun Home(c: Controller) {
                 IconButton({ page = APP_SETTINGS }) { Icon(painterResource(R.drawable.ic_cog), APP_SETTINGS) }
             }
             Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+            Modifier.weight(1f).verticalScroll(homeScroll).onGloballyPositioned { homeContent = it }.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             s.notice?.let { Section("Notice") { Text(it); TextButton({ c.dismissNotice() }) { Text("OK") } } }
@@ -208,7 +215,14 @@ private fun Home(c: Controller) {
             }
 
             if (s.options.isNotEmpty() && s.preset == null && tab == 1) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OptionCategories(s, c, idle, category, { category = it }) { page = SEARCH }
+                OptionCategories(s, c, idle, category, { category = it }, { header ->
+                    // The opened category to the top of the screen (Joshua): its place in the scrolling content.
+                    val content = homeContent
+                    if (content != null && header.isAttached && content.isAttached) {
+                        val y = content.localPositionOf(header, Offset.Zero).y
+                        scope.launch { homeScroll.animateScrollTo(y.toInt().coerceAtLeast(0)) }
+                    }
+                }) { page = SEARCH }
             }
 
             if (s.preset == null && s.rom != null && tab == 2) Section("") {

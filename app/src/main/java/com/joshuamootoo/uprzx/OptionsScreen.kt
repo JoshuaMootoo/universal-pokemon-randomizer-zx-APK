@@ -21,6 +21,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,12 +54,23 @@ internal fun OptionsPage(page: String, s: UiState, c: Controller, idle: Boolean,
 
 /** Options tab of the main screen: the categories as drop-downs (Joshua), one open at a time; -1 = none. */
 @Composable
-internal fun OptionCategories(s: UiState, c: Controller, idle: Boolean, category: Int, choose: (Int) -> Unit, search: () -> Unit) {
+internal fun OptionCategories(s: UiState, c: Controller, idle: Boolean, category: Int, choose: (Int) -> Unit,
+                               scrollTo: (LayoutCoordinates) -> Unit, search: () -> Unit) {
+    val headers = remember { mutableMapOf<Int, LayoutCoordinates>() }
+    var opened by remember { mutableStateOf(false) } // only after a tap, not when coming back to the screen
+    LaunchedEffect(category) {
+        if (opened && category >= 0) {
+            // Two frames: the category that closed has been laid out again, so the position is the final one.
+            withFrameNanos { }
+            withFrameNanos { }
+            headers[category]?.let(scrollTo)
+        }
+    }
     PickButton("Search options", search, Modifier.fillMaxWidth())
     s.options.forEachIndexed { n, o ->
         val open = n == category
-        PickButton(o.title, { choose(if (open) -1 else n) },
-            Modifier.fillMaxWidth().semantics { stateDescription = if (open) "Open" else "Closed" }, arrow = if (open) "▲" else "▼")
+        PickButton(o.title, { opened = true; choose(if (open) -1 else n) },
+            Modifier.fillMaxWidth().onGloballyPositioned { headers[n] = it }.semantics { stateDescription = if (open) "Open" else "Closed" }, arrow = if (open) "▲" else "▼")
         if (open) OptionGroups(o.groups.map { it.title to it }, s, c, idle)
     }
 }
