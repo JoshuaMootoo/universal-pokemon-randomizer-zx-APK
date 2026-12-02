@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** none; 1.0.0 is published. Working on 1.1.0 (Joshua, 2026-12-02: ROMs folder with a games list, "could you do this and have it as a separate release")
+**Current phase:** none; 1.1.0 is published (2026-12-02, the latest release). No work in progress.
 **Last updated:** 2026-12-01
 **Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -43,7 +43,9 @@ Shown names (`GameNames`, Joshua): "Pokemon Emerald" with "USA" as details; `Gam
 
 Results: `RomCatalogTest` names all 28 of Joshua's ROMs exactly as the engine does (baseline.tsv romName and generation); random data and a bad CIA header are not games. Emulator: welcome page, list with a subfolder and an unrecognised file, open, save settings, count goes to 1, open with saved settings from the drop-down, randomize, back to the list, refresh, change and forget the folder, unrecognised file gives the engine's message, output folder and ROMs folder the same and then different (the read permission is kept).
 
-NOT VERIFIED: on Joshua's phone; folders on SD cards or cloud storage; very large folders.
+Joshua used it on their phone (build from aba8120). NOT VERIFIED: folders on SD cards or cloud storage; very large folders.
+
+Published 2026-12-02 as the latest release (tag v1.1.0, commit aba8120, versionCode 13), with Joshua's OK. APK SHA-256 6541b33f07f23f19151a9f6d2d2475979ebc698b8ce7cf7679cd4861b7b559d9, the same file as on the phone; GitHub Actions passed on aba8120.
 
 ## Phase 9 — status (2026-12-01)
 Version 1.0.0 (versionCode 12; a first build with versionCode 11 from 27e6f73 is the one the results below are about. After it, Settings, Options and Seed became tabs shown once a game is open, the option categories drop-downs (tried as tabs first), the log file became optional (App settings, on by default) and the output folder moved: asked for at the first start, changed in App settings, checked by hand on the emulator with skip, cancel, restart, change and a deleted folder). No file in `src/` changed. R8 stays off.
