@@ -112,6 +112,7 @@ private fun Home(c: Controller) {
                 Text("UPR ZX for Android (unofficial)", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 IconButton({ page = APP_SETTINGS }) { Icon(painterResource(R.drawable.ic_cog), APP_SETTINGS) }
             }
+            if (s.rom == null && s.romsFolderName != null) GamesBar(s, c, idle) { pickRom.launch(arrayOf("*/*")) }
             Column(
             Modifier.weight(1f).verticalScroll(homeScroll).onGloballyPositioned { homeContent = it }.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -154,7 +155,7 @@ private fun Home(c: Controller) {
                 }
             }
 
-            if (s.rom == null && s.romsFolderName != null) GamesList(s, c, idle) { pickRom.launch(arrayOf("*/*")) }
+            if (s.rom == null && s.romsFolderName != null) GamesList(s, c, idle)
             else Section("ROM") {
                 s.rom?.let { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -176,11 +177,12 @@ private fun Home(c: Controller) {
                         }
                     }
                 }
-                Button({ pickRom.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) {
+                // With a ROMs folder, "another game" is the list (Joshua, 1.1.0); files from elsewhere are at the top of it.
+                if (s.rom != null && s.romsFolderName != null) Button({ c.closeRom() }, Modifier.fillMaxWidth(), enabled = idle) {
+                    Text("Back to my games")
+                } else Button({ pickRom.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) {
                     Text(if (s.rom == null) "Choose ROM" else "Choose another ROM")
                 }
-                // With a ROMs folder, "another game" is the list (1.1.0).
-                if (s.rom != null && s.romsFolderName != null) TextButton({ c.closeRom() }, enabled = idle) { Text("Back to my games") }
                 if (s.rom == null && s.romsFolderName == null) TextButton({ pickRomsFolder.launch(null) }, enabled = idle) {
                     Text("Choose your ROMs folder to list your games here")
                 }

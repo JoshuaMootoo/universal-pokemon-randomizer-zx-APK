@@ -8,7 +8,7 @@ All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its ow
 
 - NEW: A ROMs folder. Choose the folder with your games, at the first start or in App settings, and the main screen lists them by name: tap one to open it.
 - NEW: Next to each game, the number of settings saved for it. Pick one from its drop-down to open the game with those settings.
-- The app only reads the ROMs folder. Games stored elsewhere can still be opened with "Open a file from somewhere else".
+- The app only reads the ROMs folder. "Back to my games" returns to the list. Games stored elsewhere can still be opened with "Open a file from somewhere else", at the top of the list.
 
 ## 1.0.0 (2026-12-02)
 

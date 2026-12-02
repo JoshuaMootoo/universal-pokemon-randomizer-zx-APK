@@ -213,15 +213,19 @@ internal fun WelcomePage(s: UiState, idle: Boolean, modifier: Modifier, choose: 
 
 /** The games in the ROMs folder (Joshua, 1.1.0): tap to open, or open with saved settings from the drop-down. */
 @Composable
-internal fun GamesList(s: UiState, c: Controller, idle: Boolean, pickFile: () -> Unit) = Section("Your games") {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("In ${s.romsFolderName}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        TextButton({ c.scanLibrary() }, enabled = !s.libraryScanning) { Text(if (s.libraryScanning) "Looking..." else "Refresh") }
-    }
+internal fun GamesList(s: UiState, c: Controller, idle: Boolean) = Section("Your games") {
+    Text("In ${s.romsFolderName}", style = MaterialTheme.typography.bodySmall)
     if (s.library.isEmpty() && !s.libraryScanning) Text("No games found in this folder.")
     s.library.forEach { g -> key(g.uri.toString()) { GameRow(g, c, idle) } }
-    TextButton(pickFile, enabled = idle) { Text("Open a file from somewhere else") }
 }
+
+/** Above the games list, outside its scrolling, so it stays at the top (Joshua): a game from elsewhere, and Refresh. */
+@Composable
+internal fun GamesBar(s: UiState, c: Controller, idle: Boolean, pickFile: () -> Unit) =
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Button(pickFile, Modifier.weight(1f), enabled = idle) { Text("Open a file from somewhere else") }
+        TextButton({ c.scanLibrary() }, enabled = !s.libraryScanning) { Text(if (s.libraryScanning) "Looking..." else "Refresh") }
+    }
 
 @Composable
 private fun GameRow(g: LibraryGame, c: Controller, idle: Boolean) {
