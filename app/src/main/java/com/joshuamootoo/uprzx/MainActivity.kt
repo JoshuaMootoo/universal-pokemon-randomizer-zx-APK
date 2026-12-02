@@ -55,6 +55,8 @@ private fun Home(c: Controller) {
     val s by c.state.collectAsState()
     val context = LocalContext.current
     var seedText by rememberSaveable { mutableStateOf("") }
+    /** 0 Settings, 1 Options, 2 Seed. */
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     var askNotifications by rememberSaveable { mutableStateOf(true) }
     val seed = Names.parseSeed(seedText)
     val idle = s.engineReady && s.stage == null
@@ -180,11 +182,18 @@ private fun Home(c: Controller) {
             }
 
             // Settings and seed belong to a game (Joshua): shown once one is open.
-            if (s.preset == null && s.rom != null) Section("Settings") {
+            // Settings, Options and Seed as tabs under the ROM (Joshua), shown once a game is open.
+            if (s.preset == null && s.rom != null) {
+                PrimaryTabRow(tab.coerceAtMost(2)) {
+                    listOf("Settings", "Options", "Seed").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) }
+                }
+            }
+
+            if (s.preset == null && s.rom != null && tab == 0) Section("") {
                 Text(when {
                     s.settingsName != null -> s.settingsName + if (s.optionsChanged) " (changed)" else ""
                     s.optionsChanged -> "Your own options"
-                    else -> "Nothing will be randomized yet. Set the options below, or load saved settings."
+                    else -> "Nothing will be randomized yet. Set the options in the Options tab, or load saved settings."
                 })
                 s.warnings.forEach { Warning(it) }
                 if (s.options.isEmpty()) Button({ pickSettings.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) {
@@ -196,12 +205,12 @@ private fun Home(c: Controller) {
                 }
             }
 
-            if (s.options.isNotEmpty() && s.preset == null) Section("Options") {
+            if (s.options.isNotEmpty() && s.preset == null && tab == 1) Section("") {
                 PickButton("Search options", { page = SEARCH }, Modifier.fillMaxWidth())
                 s.options.forEach { o -> PickButton(o.title, { page = o.title }, Modifier.fillMaxWidth()) }
             }
 
-            if (s.preset == null && s.rom != null) Section("Seed") {
+            if (s.preset == null && s.rom != null && tab == 2) Section("") {
                 if (s.batch.enabled) Text("Batch randomizing is on: each game gets its own random seed.")
                 else OutlinedTextField(seedText, { seedText = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = idle,
                     label = { Text("Leave empty for a random seed") },
@@ -287,7 +296,8 @@ private fun Home(c: Controller) {
 internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge)
+            // Empty under a tab, which already names it.
+            if (title.isNotEmpty()) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge)
             content()
         }
     }
