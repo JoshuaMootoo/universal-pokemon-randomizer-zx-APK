@@ -47,6 +47,10 @@ object RomCatalog {
         return out
     }
 
+    /** Position in the engine's table, which lists the games in release order; for sorting the list. */
+    fun order(id: GameId): Int = tables[id.generation]?.indexOfFirst { (if (id.generation == 3) it.name else "Pokemon " + it.name) == id.name }
+        ?.takeIf { it >= 0 } ?: Int.MAX_VALUE
+
     private fun ascii(b: ByteArray, at: Int, n: Int) = if (b.size < at + n) null else String(b, at, n, Charsets.ISO_8859_1)
 
     /** The engine's name for the game in this file, or null if no handler would take it. */

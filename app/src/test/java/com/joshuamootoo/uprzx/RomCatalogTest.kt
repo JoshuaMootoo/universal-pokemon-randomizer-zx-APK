@@ -35,6 +35,13 @@ class RomCatalogTest {
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
 
+    @Test fun releaseOrder() {
+        val order = listOf("Ruby (U)", "Sapphire (U)", "Emerald (U)", "Fire Red (U) 1.0", "Leaf Green (U) 1.0").map { RomCatalog.order(GameId(it, 3)) }
+        assertEquals(order.sorted(), order)
+        assertTrue(RomCatalog.order(GameId("Pokemon X", 6)) < RomCatalog.order(GameId("Pokemon Alpha Sapphire", 6)))
+        assertEquals(Int.MAX_VALUE, RomCatalog.order(GameId("Pokemon Nothing", 4)))
+    }
+
     @Test fun otherFilesAreNotGames() {
         val rnd = java.util.Random(1)
         for (size in listOf(0, 3, 0x104, 0x150, 1 shl 20, 16 shl 20)) {

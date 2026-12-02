@@ -216,7 +216,12 @@ internal fun WelcomePage(s: UiState, idle: Boolean, modifier: Modifier, choose: 
 internal fun GamesList(s: UiState, c: Controller, idle: Boolean) = Section("Your games") {
     Text("In ${s.romsFolderName}", style = MaterialTheme.typography.bodySmall)
     if (s.library.isEmpty() && !s.libraryScanning) Text("No games found in this folder.")
-    s.library.forEach { g -> key(g.uri.toString()) { GameRow(g, c, idle) } }
+    // Grouped by generation (Joshua), in release order; files that are not games last.
+    s.library.groupBy { it.game?.generation }.forEach { (gen, games) ->
+        Text(if (gen == null) "Not recognised" else "Generation $gen", Modifier.padding(top = 8.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        games.forEach { g -> key(g.uri.toString()) { GameRow(g, c, idle) } }
+    }
 }
 
 /** Above the games list, outside its scrolling, so it stays at the top (Joshua): a game from elsewhere, and Refresh. */

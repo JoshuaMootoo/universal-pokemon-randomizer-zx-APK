@@ -74,7 +74,7 @@ object GameLibrary {
         } catch (_: Exception) {
             // only a cache
         }
-        return out.sortedWith(compareBy<LibraryGame>({ it.game == null }, { (it.game?.name ?: it.fileName).lowercase() }, { it.fileName }))
+        return out.sortedWith(compareBy<LibraryGame>({ it.game?.generation ?: 99 }, { it.game?.let(RomCatalog::order) ?: 0 }, { it.fileName.lowercase() }))
     }
 
     private fun identify(resolver: ContentResolver, uri: Uri, size: Long): GameId? = try {
