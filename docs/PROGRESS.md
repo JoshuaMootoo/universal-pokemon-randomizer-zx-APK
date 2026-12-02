@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 9, release (Joshua, 2026-12-01: "start phase 9"). 1.0.0 is built and signed from commit 27e6f73; remaining: Joshua installs and tries it, and gives the OK to publish
+**Current phase:** 9, release. Joshua on the final signed 1.0.0 (commit 4df0ea6, SHA-256 14e0aa4f...), 2026-12-02: "1.0.0 works fine". Remaining: draft release, then publish on Joshua's OK
 **Last updated:** 2026-12-01
 **Branch:** `master` (since 2026-11-30; earlier phases were on `claude/wizardly-wozniak-5zrlnc`, fast-forwarded into `master`). Claude sessions open pull requests into `master`.
 **Where work runs:** Claude Code session on Joshua's PC, `E:\Local\Documents\universal-pokemon-randomizer-zx-APK`
@@ -50,7 +50,7 @@ Results:
 
 A slip: commit 1170528 did not compile and was on `master` for a few minutes (fixed in 27e6f73).
 
-Joshua's phone (2026-12-01 23:46): Joshua uninstalled the test version; the signed 1.0.0 installs cleanly, and the installed APK has the SHA-256 above. 2026-12-02 00:19: the final 1.0.0 (versionCode 12, commit 118ea52, SHA-256 a8b97d5c...) installed over it as an update, so updating between signed versions works. Joshua's smoke test is next.
+Joshua's phone (2026-12-01 23:46): Joshua uninstalled the test version; the signed 1.0.0 installs cleanly, and the installed APK has the SHA-256 above. 2026-12-02 00:19: the final 1.0.0 (versionCode 12, commit 118ea52, SHA-256 a8b97d5c...) installed over it as an update, so updating between signed versions works. After Joshua's screen changes the final build is commit 4df0ea6 (SHA-256 14e0aa4f...), installed as an update. Joshua: "1.0.0 works fine".
 
 NOT VERIFIED: a download from the releases page; running on Android 8 itself.
 
