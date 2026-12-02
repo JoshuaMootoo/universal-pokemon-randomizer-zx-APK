@@ -49,9 +49,9 @@ fun parentOf(page: String) = when (page) {
 /** The page's title, and Back where the main screen has the cog (Joshua's request), the same on every page. */
 @Composable
 internal fun PageTitle(title: String, back: () -> Unit) =
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        TextButton(back) { Text("Back") }
+        OutlinedButton(back) { Text("Back") }
     }
 
 @Composable
@@ -80,7 +80,7 @@ internal fun NamesPage(s: UiState, c: Controller, idle: Boolean, modifier: Modif
     Column(modifier.imePadding()) {
         PageTitle(NAMES, ::leave)
         ScrollPage {
-            s.notice?.let { Section("Notice") { Text(it); TextButton({ c.dismissNotice() }) { Text("OK") } } }
+            s.notice?.let { Section("Notice") { Text(it); OutlinedButton({ c.dismissNotice() }) { Text("OK") } } }
             Text("Used by options such as Randomize Trainer Names. Write one name per line.")
             Section("List") {
                 CustomNames.TITLE_KEYS.forEachIndexed { i, key ->
@@ -98,7 +98,7 @@ internal fun NamesPage(s: UiState, c: Controller, idle: Boolean, modifier: Modif
                 Button({ export.launch("customnames.rncn") }, Modifier.fillMaxWidth(), enabled = idle && !draft.changed) {
                     Text(if (draft.changed) "Save the names to export them" else "Export the names file")
                 }
-                TextButton({ resetting = true }, enabled = idle) { Text("Back to the original names") }
+                OutlinedButton({ resetting = true }, enabled = idle) { Text("Back to the original names") }
             }
         }
     }
@@ -224,7 +224,7 @@ internal fun GamesList(s: UiState, c: Controller, idle: Boolean) = Section("Your
 internal fun GamesBar(s: UiState, c: Controller, idle: Boolean, pickFile: () -> Unit) =
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Button(pickFile, Modifier.weight(1f), enabled = idle) { Text("Open a file from somewhere else") }
-        TextButton({ c.scanLibrary() }, enabled = !s.libraryScanning) { Text(if (s.libraryScanning) "Looking..." else "Refresh") }
+        OutlinedButton({ c.scanLibrary() }, enabled = !s.libraryScanning) { Text(if (s.libraryScanning) "Looking..." else "Refresh") }
     }
 
 @Composable

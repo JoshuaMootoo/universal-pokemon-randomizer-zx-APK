@@ -79,7 +79,7 @@ internal fun AppSettingsPage(s: UiState, c: Controller, idle: Boolean, modifier:
                     Button(chooseRoms, Modifier.fillMaxWidth(), enabled = idle) {
                         Text(if (s.romsFolderName == null) "Choose ROMs folder" else "Change ROMs folder")
                     }
-                    if (s.romsFolderName != null) TextButton({ c.forgetRomsFolder() }, enabled = idle) { Text("Stop listing my games") }
+                    if (s.romsFolderName != null) OutlinedButton({ c.forgetRomsFolder() }, enabled = idle) { Text("Stop listing my games") }
                 }
             }
             item {

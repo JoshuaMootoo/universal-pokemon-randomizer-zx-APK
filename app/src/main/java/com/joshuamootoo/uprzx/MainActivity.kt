@@ -117,7 +117,7 @@ private fun Home(c: Controller) {
             Modifier.weight(1f).verticalScroll(homeScroll).onGloballyPositioned { homeContent = it }.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            s.notice?.let { Section("Notice") { Text(it); TextButton({ c.dismissNotice() }) { Text("OK") } } }
+            s.notice?.let { Section("Notice") { Text(it); OutlinedButton({ c.dismissNotice() }) { Text("OK") } } }
 
             // Skipped at the first start, or the folder was deleted: nothing can be saved without one.
             if (s.engineReady && s.folderName == null) Section("No output folder") {
@@ -136,7 +136,7 @@ private fun Home(c: Controller) {
                         Text("Race check value: $it", style = MaterialTheme.typography.titleMedium)
                         Text("Everyone in the race should have the same value. If you are making the race, send it with the preset file.",
                             style = MaterialTheme.typography.bodySmall)
-                        TextButton({ copyText(context, "Race check value", it) }) { Text("Copy the check value") }
+                        OutlinedButton({ copyText(context, "Race check value", it) }) { Text("Copy the check value") }
                     }
                     if (r.file != null) {
                         PickButton("Share this game", { c.shareGame() }, Modifier.fillMaxWidth(), idle)
@@ -148,7 +148,7 @@ private fun Home(c: Controller) {
                             style = MaterialTheme.typography.bodySmall)
                         PickButton("Share the preset file", { c.sharePreset() }, Modifier.fillMaxWidth(), idle)
                         PickButton("Save the preset file", { savePreset.launch(r.romName.substringBeforeLast('.') + ".rndp") }, Modifier.fillMaxWidth(), idle)
-                        TextButton({ copyText(context, "Seed and settings", "Random seed: ${r.seed}\nSettings: ${r.settingsString}") }) {
+                        OutlinedButton({ copyText(context, "Seed and settings", "Random seed: ${r.seed}\nSettings: ${r.settingsString}") }) {
                             Text("Copy the seed and settings")
                         }
                     }
@@ -171,9 +171,9 @@ private fun Home(c: Controller) {
                     if (!r.valid) Warning("This does not appear to be a clean, official ROM. You can still randomize it, but you may have problems.")
                     if (r.is3DS) {
                         Text("Game update: " + (r.updateVersion ?: "none"))
-                        Row {
-                            TextButton({ pickUpdate.launch(arrayOf("*/*")) }, enabled = idle) { Text("Load game update") }
-                            if (r.updateVersion != null) TextButton({ c.removeUpdate() }, enabled = idle) { Text("Unload") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton({ pickUpdate.launch(arrayOf("*/*")) }, enabled = idle) { Text("Load game update") }
+                            if (r.updateVersion != null) OutlinedButton({ c.removeUpdate() }, enabled = idle) { Text("Unload") }
                         }
                     }
                 }
@@ -183,7 +183,7 @@ private fun Home(c: Controller) {
                 } else Button({ pickRom.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) {
                     Text(if (s.rom == null) "Choose ROM" else "Choose another ROM")
                 }
-                if (s.rom == null && s.romsFolderName == null) TextButton({ pickRomsFolder.launch(null) }, enabled = idle) {
+                if (s.rom == null && s.romsFolderName == null) OutlinedButton({ pickRomsFolder.launch(null) }, enabled = idle) {
                     Text("Choose your ROMs folder to list your games here")
                 }
             }
@@ -195,7 +195,7 @@ private fun Home(c: Controller) {
                     Text(if (p.ready) "Ready. The options are fixed by the premade seed." else "Choose this game to continue.")
                     p.warning?.let { Warning(it) }
                     s.warnings.forEach { Warning(it) }
-                    TextButton({ c.cancelPreset() }, enabled = idle) { Text("Cancel the premade seed") }
+                    OutlinedButton({ c.cancelPreset() }, enabled = idle) { Text("Cancel the premade seed") }
                 }
             }
 
@@ -217,9 +217,9 @@ private fun Home(c: Controller) {
                 if (s.options.isEmpty()) Button({ pickSettings.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) {
                     Text("Import a settings file")
                 } else PickButton("Saved settings (${s.saved.size})", { page = SAVED }, Modifier.fillMaxWidth(), idle)
-                if (s.options.isNotEmpty()) Row {
-                    TextButton({ saving = true }, enabled = idle) { Text("Save") }
-                    TextButton({ c.resetOptions() }, enabled = idle) { Text("Reset options") }
+                if (s.options.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton({ saving = true }, enabled = idle) { Text("Save") }
+                    OutlinedButton({ c.resetOptions() }, enabled = idle) { Text("Reset options") }
                 }
             }
 

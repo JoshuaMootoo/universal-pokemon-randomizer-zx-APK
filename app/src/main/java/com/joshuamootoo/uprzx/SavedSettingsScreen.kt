@@ -61,7 +61,7 @@ internal fun SavedSettingsPage(s: UiState, c: Controller, idle: Boolean, modifie
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PickButton(name, { c.loadSaved(name); home() }, Modifier.weight(1f), idle,
                         if (name == s.settingsName && !s.optionsChanged) "Loaded" else "Tap to load")
-                    TextButton({ managing = name }, enabled = idle) { Text("More") }
+                    OutlinedButton({ managing = name }, enabled = idle) { Text("More") }
                 }
             }
         }
