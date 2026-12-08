@@ -350,5 +350,5 @@ internal fun HackNote(h: HackUi) {
     Warning("The randomizer cannot read this patched game directly, so it uses ${h.method}: your options are applied to the " +
         "original game, then the parts you randomized are copied into the patched game.")
     Text("Copied over: " + h.parts.joinToString(", ").lowercase() + ". Not copied: ${h.notCarried}. Anything you leave " +
-        "unchanged keeps the hack's version.", style = MaterialTheme.typography.bodySmall)
+        "unchanged keeps the hack's version. The options pages only show the options that can be copied over.", style = MaterialTheme.typography.bodySmall)
 }

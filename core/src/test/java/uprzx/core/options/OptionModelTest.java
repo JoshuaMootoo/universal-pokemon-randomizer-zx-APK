@@ -88,6 +88,19 @@ class OptionModelTest {
     }
 
     @Test
+    void aHackShowsOnlyTheOptionsItsMethodCarriesOver() {
+        OptionModel m = new OptionModel(rom(4, false));
+        List<String> titles = new ArrayList<>();
+        for (OptionModel.Section s : m.snapshot(uprzx.core.HackTransplant.PLATINUM.optionHeadings))
+            for (OptionModel.Group g : s.groups) titles.add(g.title);
+        assertTrue(titles.containsAll(Arrays.asList("Pokemon Base Statistics", "Pokemon Evolutions", "Starter Pokemon",
+                "In-Game Trades", "Move Data", "Pokemon Movesets", "Wild Pokemon")), titles.toString());
+        for (String gone : Arrays.asList("Trainer Pokemon", "Static Pokemon", "TM/HM Moves", "Field Items", "Misc. Tweaks"))
+            assertFalse(titles.contains(gone), gone);
+        assertEquals(m.snapshot().size(), m.snapshot(null).size());
+    }
+
+    @Test
     void optionsDesktopHidesAreNotShown() {
         Map<String, OptionModel.Option> gen1 = options(new OptionModel(rom(1, false)));
         Map<String, OptionModel.Option> gen5 = options(new OptionModel(rom(5, false)));

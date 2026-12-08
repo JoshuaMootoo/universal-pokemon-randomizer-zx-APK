@@ -42,11 +42,17 @@ public final class HackTransplant {
         public final String method;
         public final List<Part> parts;
         public final String notCarried;
+        /**
+         * The option headings (Bundle.properties keys of the desktop panels) whose results end up in the parts, so the
+         * options screen shows only these (1.3.0). Everything else would be randomized in the original game and thrown away.
+         */
+        public final List<String> optionHeadings;
 
-        Profile(String method, List<Part> parts, String notCarried) {
+        Profile(String method, List<Part> parts, String notCarried, List<String> optionHeadings) {
             this.method = method;
             this.parts = Collections.unmodifiableList(parts);
             this.notCarried = notCarried;
+            this.optionHeadings = Collections.unmodifiableList(optionHeadings);
         }
     }
 
@@ -62,7 +68,11 @@ public final class HackTransplant {
             new Part("Moves", "poketool/waza/pl_waza_tbl.narc", -1),
             new Part("Movesets", "poketool/personal/wotbl.narc", -1),
             new Part("Wild Pokemon", "fielddata/encountdata/pl_enc_data.narc", -1)),
-            "trainers, gift and static Pokemon, TMs, field items and any text");
+            "trainers, gift and static Pokemon, TMs, field items and any text",
+            Arrays.asList("GUI.generalOptionsPanel.title", // Limit Pokemon and the like shape everything else
+                    "GUI.pbsPanel.title", "GUI.ptPanel.title", "GUI.paPanel.title", "GUI.pePanel.title",
+                    "GUI.spPanel.title", "GUI.igtPanel.title", "GUI.mdPanel.title", "GUI.pmsPanel.title",
+                    "GUI.wpPanel.title", "GUI.wpARPanel.title"));
 
     private HackTransplant() {
     }

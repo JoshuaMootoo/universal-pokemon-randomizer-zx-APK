@@ -95,8 +95,11 @@ data class UiState(
     val optionsChanged: Boolean = false,
     /** Settings saved in the app for the open game. */
     val saved: List<String> = emptyList(),
-    /** Patches kept in the app, for every game (1.2.0). */
+    /** Patches kept in the app, for every game (1.2.0), and their groups (1.3.0). */
     val patchList: List<PatchStore.Entry> = emptyList(),
+    val patchGroups: List<String> = emptyList(),
+    /** Patches from 1.2.0 not linked to a game yet (1.3.0). */
+    val unsortedPatches: List<String> = emptyList(),
     /** A file ready for Android's share sheet; the screen opens it and calls shareOpened. */
     val share: Uri? = null,
     val options: List<OptionModel.Section> = emptyList(),
@@ -148,7 +151,12 @@ class Controller(private val app: Application) {
     private val outDir = File(workDir, "out")
     private val settingsFile = File(workDir, "settings.rnqs")
     private val store = SettingsStore(File(app.filesDir, "settings"))
-    private val patchStore = PatchStore(File(app.filesDir, "patches"))
+    /** Patches, one folder per game like saved settings (1.3.0, Joshua). */
+    private val patchRoot = File(app.filesDir, "patches")
+    /** The open game's patches; before a game is open, an empty list (workDir is cleared at start). */
+    private var patchStore = PatchStore(File(workDir, "no-game"))
+    /** The open game before patching, whose patch list is shown. */
+    private var currentGame: String? = null
     /** Game updates, one per game code, kept until unloaded (desktop remembers their paths instead). */
     private val updateDir = File(app.noBackupFilesDir, "updates")
     private val marker = File(app.noBackupFilesDir, "job.running")
@@ -184,8 +192,7 @@ class Controller(private val app: Application) {
                 outDir.mkdirs()
                 val notice = recoverInterruptedJob()
                 val folder = restoreFolder()
-                _state.update { it.copy(engineReady = true, stage = null, folderName = folder, notice = notice, romsFolderName = restoreRomsFolder(),
-                    patchList = patchStore.list()) }
+                _state.update { it.copy(engineReady = true, stage = null, folderName = folder, notice = notice, romsFolderName = restoreRomsFolder()) }
                 scanLibrary()
             } catch (t: Throwable) {
                 _state.update { it.copy(stage = null, error = error("The randomizer could not start.", t)) }
@@ -588,6 +595,11 @@ class Controller(private val app: Application) {
         var file = File(romDir, Names.sanitise(original))
         try {
             open(uri).use { input -> file.outputStream().use { Streams.copyHashing(input, it) } }
+            // The game as it was before patching picks its patch list, as saved settings are per game.
+            val base = identify(file)?.name ?: original.substringBeforeLast('.')
+            PatchStore.migrate(patchRoot, null)
+            patchStore = PatchStore.forGame(patchRoot, base)
+            currentGame = base
             var hack: HackUi? = null
             var readPatched: LoadedRom? = null
             if (patches.isNotEmpty()) {
@@ -652,7 +664,7 @@ class Controller(private val app: Application) {
             _state.update { it.copy(rom = RomUi(display, i.name, i.code, i.generation, i.supportLevel, i.valid, mascot, i.is3DS, i.gameUpdateVersion, patches,
                     hack = hack),
                 warnings = carry?.warnings ?: emptyList(), settingsName = if (carry != null) carry.settingsName else it.settingsName,
-                patchList = patchStore.list()) }
+                patchList = patchStore.list(), patchGroups = patchStore.groups(), unsortedPatches = PatchStore.unsorted(patchRoot)) }
         } catch (t: Throwable) {
             closeLoaded()
             model = null
@@ -678,24 +690,27 @@ class Controller(private val app: Application) {
      * The patch applied but the engine cannot read the result (Renegade Platinum changes data the randomizer reads).
      * Keep it open anyway, so it can still be saved patched; it cannot be randomized.
      */
-    private fun keepUnreadable(file: File, uri: Uri, display: String, original: String, patches: List<String>, ctr: Boolean) {
-        val id = try {
-            java.io.RandomAccessFile(file, "r").use { f ->
-                RomCatalog.identify(f.length()) { offset, n ->
-                    val len = minOf(n.toLong(), (f.length() - offset).coerceAtLeast(0)).toInt()
-                    ByteArray(len).also { f.seek(offset); f.readFully(it) }
-                }
+    /** The game in a ROM file, by its first bytes, as the games list names it; null if not recognised. */
+    private fun identify(file: File) = try {
+        java.io.RandomAccessFile(file, "r").use { f ->
+            RomCatalog.identify(f.length()) { offset, n ->
+                val len = minOf(n.toLong(), (f.length() - offset).coerceAtLeast(0)).toInt()
+                ByteArray(len).also { f.seek(offset); f.readFully(it) }
             }
-        } catch (_: Exception) {
-            null
         }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun keepUnreadable(file: File, uri: Uri, display: String, original: String, patches: List<String>, ctr: Boolean) {
+        val id = identify(file)
         val name = id?.name ?: original.substringBeforeLast('.')
         model = null
         romFile = file
         romUri = uri
         patches.forEach { patchStore.setGame(it, name) }
         _state.update { it.copy(rom = RomUi(display, name, "", id?.generation ?: 0, "", false, null, ctr, null, patches, randomizable = false),
-            options = emptyList(), limit = null, warnings = emptyList(), saved = emptyList(), patchList = patchStore.list()) }
+            options = emptyList(), limit = null, warnings = emptyList(), saved = emptyList(), patchList = patchStore.list(), patchGroups = patchStore.groups(), unsortedPatches = PatchStore.unsorted(patchRoot)) }
     }
 
     /** Applies [patches] in order to [file] (kept), each to the result of the one before. Returns the patched file. */
@@ -742,26 +757,79 @@ class Controller(private val app: Application) {
         }
     }
 
-    private fun refreshPatches() = _state.update { it.copy(patchList = patchStore.list()) }
+    private fun refreshPatches() = _state.update { it.copy(patchList = patchStore.list(), patchGroups = patchStore.groups(),
+        unsortedPatches = PatchStore.unsorted(patchRoot)) }
 
-    /** Copies a patch file into the app. Nothing is applied until it is chosen. */
-    fun importPatch(uri: Uri) = submit("Adding the patch", "The patch could not be added.") {
-        val display = Saf.displayName(resolver, uri) ?: "patch"
-        val size = try { resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L } catch (_: Exception) { -1L }
-        if (size > PatchStore.MAX_SIZE) throw AppException("That file is too large to be a patch.")
+    /** 1.2.0 patches never used with a game: the user says they are for the open game (1.3.0). */
+    fun adoptOldPatches() = submit("Moving the patches", "The patches could not be moved.") {
+        PatchStore.migrate(patchRoot, currentGame ?: return@submit)
+        refreshPatches()
+    }
+
+    /**
+     * Copies patch files into the app, into [group] if given (1.3.0: several at once). Nothing is applied until chosen.
+     * Files that are not patches, or already in the app, are skipped and named in the notice.
+     */
+    fun importPatches(uris: List<Uri>, group: String?) = submit("Adding the patches", "The patches could not be added.") {
+        val added = mutableListOf<String>()
+        val skipped = mutableListOf<String>()
         val temp = File(outDir, "import.patch")
         try {
-            open(uri).use { input -> temp.outputStream().use { out -> Streams.copyLimited(input, out, PatchStore.MAX_SIZE) } }
-            if (PatchStore.formatOf(temp) == null) {
-                throw AppException("That is not a patch file the app can use. It reads IPS, UPS, BPS and xdelta patches.")
+            for (uri in uris) {
+                val display = Saf.displayName(resolver, uri) ?: "patch"
+                stage("Adding $display")
+                val size = try { resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L } catch (_: Exception) { -1L }
+                if (size > PatchStore.MAX_SIZE) { skipped += "$display (too large to be a patch)"; continue }
+                try {
+                    open(uri).use { input -> temp.outputStream().use { out -> Streams.copyLimited(input, out, PatchStore.MAX_SIZE) } }
+                } catch (e: IOException) {
+                    skipped += "$display (could not be read)"; continue
+                }
+                if (PatchStore.formatOf(temp) == null) { skipped += "$display (not an IPS, UPS, BPS or xdelta patch)"; continue }
+                val there = patchStore.find(temp)
+                if (there != null) {
+                    if (group != null) patchStore.setGroup(there, group)
+                    skipped += "$display (already in the app as \"$there\")"
+                    continue
+                }
+                added += patchStore.add(PatchStore.nameFor(display), temp, group)
             }
-            patchStore.find(temp)?.let { throw AppException("This patch is already in the app, as \"$it\".") }
-            val name = patchStore.add(PatchStore.nameFor(display), temp)
-            refreshPatches()
-            _state.update { it.copy(notice = "Added the patch \"$name\".") }
         } finally {
             temp.delete()
+            refreshPatches()
         }
+        if (added.isEmpty() && skipped.size == 1 && uris.size == 1) throw AppException("Not added: ${skipped.single()}.")
+        _state.update { it.copy(notice = listOfNotNull(
+            if (added.isEmpty()) null else "Added ${added.size} " + (if (added.size == 1) "patch" else "patches") +
+                (if (group != null) " to $group" else "") + ": " + added.joinToString(", ") + ".",
+            if (skipped.isEmpty()) null else "Not added: " + skipped.joinToString("; ") + ".").joinToString(" ")) }
+    }
+
+    fun createPatchGroup(name: String) = submit("Creating the group", "The group could not be created.") {
+        patchStore.createGroup(name)
+        refreshPatches()
+    }
+
+    fun renamePatchGroup(from: String, to: String) = submit("Renaming", "The group could not be renamed.") {
+        patchStore.renameGroup(from, to)
+        refreshPatches()
+    }
+
+    /** The patches in it are kept, with no group. */
+    fun deletePatchGroup(name: String) = submit("Deleting", "The group could not be deleted.") {
+        patchStore.deleteGroup(name)
+        refreshPatches()
+    }
+
+    /** The order after a drag (1.3.0). */
+    fun arrangePatches(names: List<String>) = submit("Moving", "The patch could not be moved.") {
+        patchStore.arrange(names)
+        refreshPatches()
+    }
+
+    fun movePatch(name: String, group: String?) = submit("Moving", "The patch could not be moved.") {
+        patchStore.setGroup(name, group)
+        refreshPatches()
     }
 
     fun renamePatch(from: String, to: String) = submit("Renaming", "The patch could not be renamed.") {
@@ -1027,7 +1095,7 @@ class Controller(private val app: Application) {
     private fun publish(changed: Boolean) {
         val m = model
         _state.update {
-            it.copy(options = m?.snapshot() ?: emptyList(), optionsChanged = changed,
+            it.copy(options = m?.snapshot(hackProfile?.optionHeadings) ?: emptyList(), optionsChanged = changed,
                 limit = m?.let { x -> LimitUi(x.limitOn(), x.limitBits(), x.generation(), x.limitNeedsEarlyGeneration()) })
         }
     }

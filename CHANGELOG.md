@@ -4,6 +4,15 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
+## 1.3.0 (not released yet)
+
+- CHANGE: Each game has its own patches and groups, like saved settings: a patch imported on Platinum only shows on Platinum. Patches from 1.2.0 move to the game they were last used with. Ones never used ask, on the Patches page, which game they are for.
+- NEW: Patch groups. Sort the patches in the app into groups, such as one for Renegade Platinum's patches and one for other Platinum hacks. Groups open and close like the option categories, one at a time, and can be renamed or deleted (deleting a group keeps its patches).
+- NEW: Import several patch files at once, straight into a group.
+- NEW: Hold a patch and drag it (or drag its ≡ handle) to sort a group, for example in the order the hack's readme applies them. The order is kept.
+- NEW: "Patches to apply": tick the patches you want and they go in, in their group's order. Drag them to change the order, then tap Apply. "Tick all" adds a whole group.
+- CHANGE: For a hack randomized with its guide's method (Renegade Platinum), the options pages only show the options that are copied into the patched game.
+
 ## 1.2.0 (2026-12-08)
 
 - NEW: ROM patches. Import IPS, UPS, BPS and xdelta patches into the app once, then pick one on a game's screen under Patches: the game is patched in the app, then randomized as usual. Your ROM file is not changed.
