@@ -5,6 +5,7 @@
  */
 package uprzx.core.patch;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -17,6 +18,13 @@ import java.util.Arrays;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RomPatcherTest {
+
+    /** On Windows the mapped files stay locked until the buffers are collected, so @TempDir could not delete them. */
+    @AfterEach
+    void releaseMappedFiles() throws InterruptedException {
+        System.gc();
+        Thread.sleep(200);
+    }
 
     static byte[] res(String name) throws IOException {
         try (InputStream in = RomPatcherTest.class.getResourceAsStream("/uprzx/patch/" + name)) {

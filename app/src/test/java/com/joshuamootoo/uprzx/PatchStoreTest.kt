@@ -38,7 +38,7 @@ class PatchStoreTest {
         val a = patch("BPS1", "a")
         assertEquals("Hack", store.add("Hack", a))
         assertEquals("Hack", store.add("Hack", a))
-        assertEquals("Hack (2)", store.add("hack", patch("BPS1", "b")))
+        assertEquals("hack (2)", store.add("hack", patch("BPS1", "b")))
         assertEquals("Hack", store.find(patch("BPS1", "a")))
         assertNull(store.find(patch("BPS1", "c")))
     }

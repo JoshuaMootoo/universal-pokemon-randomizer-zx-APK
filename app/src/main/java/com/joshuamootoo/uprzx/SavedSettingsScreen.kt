@@ -104,7 +104,7 @@ internal fun copyText(context: android.content.Context, label: String, text: Str
 @Composable
 internal fun SaveDialog(s: UiState, close: () -> Unit, save: (String) -> Unit) =
     NameDialog("Save the current options", s.settingsName?.takeIf { it in s.saved } ?: "",
-        { n -> s.saved.firstOrNull { it.equals(n, true) }?.let { "This replaces $it" } }, blocked = false, close, save)
+        { n -> s.saved.firstOrNull { it.equals(n, true) }?.let { "This replaces $it" } }, blocked = false, close, ok = save)
 
 @Composable
 internal fun NameDialog(title: String, start: String, note: (String) -> String?, blocked: Boolean, close: () -> Unit,

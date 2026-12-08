@@ -68,7 +68,23 @@ public final class RomPatcher {
             ok = true;
             return f;
         } finally {
-            if (!ok) out.delete();
+            if (!ok) deleteUnmapped(out);
+        }
+    }
+
+    /**
+     * Windows (not Android) refuses to delete a file while a mapping of it is alive, and Java only unmaps a
+     * buffer once it is garbage collected. So if the first delete fails, collect and try again a few times.
+     */
+    private static void deleteUnmapped(File f) {
+        for (int i = 0; i < 10 && !f.delete() && f.exists(); i++) {
+            System.gc();
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
         }
     }
 
