@@ -177,6 +177,7 @@ private fun Home(c: Controller) {
                     }
                     if (!r.randomizable) Warning("The randomizer cannot read this patched game, so it cannot be randomized. You can " +
                         "still save it patched, under Patches.")
+                    else if (r.hack != null) HackNote(r.hack)
                     else if (r.patches.isNotEmpty()) Warning("Patched. The randomizer was made for the original games, so a ROM hack may fail " +
                         "to randomize, or come out broken in places.")
                     else if (!r.valid) Warning("This does not appear to be a clean, official ROM. You can still randomize it, but you may have problems.")
@@ -342,3 +343,12 @@ internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit)
 
 @Composable
 internal fun Warning(text: String) = Text(text, color = MaterialTheme.colorScheme.error)
+
+/** A hack the randomizer cannot read, randomized by its guide's method (1.2.0). */
+@Composable
+internal fun HackNote(h: HackUi) {
+    Warning("The randomizer cannot read this patched game directly, so it uses ${h.method}: your options are applied to the " +
+        "original game, then the parts you randomized are copied into the patched game.")
+    Text("Copied over: " + h.parts.joinToString(", ").lowercase() + ". Not copied: ${h.notCarried}. Anything you leave " +
+        "unchanged keeps the hack's version.", style = MaterialTheme.typography.bodySmall)
+}

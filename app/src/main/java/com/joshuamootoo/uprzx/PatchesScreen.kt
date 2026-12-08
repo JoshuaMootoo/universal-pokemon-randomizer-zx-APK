@@ -57,7 +57,8 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                                 OutlinedButton({ c.setPatches(applied - name) }, enabled = idle) { Text("Remove") }
                             }
                         }
-                        Warning(if (!rom.randomizable) "The randomizer cannot read this patched game, so it cannot be randomized. " +
+                        if (rom.hack != null) HackNote(rom.hack)
+                        else Warning(if (!rom.randomizable) "The randomizer cannot read this patched game, so it cannot be randomized. " +
                             "You can still save it patched." else
                             "The randomizer was made for the original games. A ROM hack may fail to randomize, or come out broken in places.")
                         Button({ c.savePatched() }, Modifier.fillMaxWidth(), enabled = idle && s.folderName != null) {

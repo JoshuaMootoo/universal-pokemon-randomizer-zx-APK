@@ -122,6 +122,8 @@ object RomJob {
         rom: LoadedRom, romDisplayName: String, prepared: PreparedSettings, seed: Long?, workDir: File,
         folder: OutputFolder, onStage: (String) -> Unit, onCreated: (OutputItem) -> Unit, onSeed: (Long) -> Unit = {},
         kind: OutputKind = OutputKind.FILE, /** Batch: file name without extension. */ outputName: String? = null, saveLog: Boolean = true,
+        /** A ROM hack (1.2.0): turns the randomized original game into the file to save. Game files only. */
+        hack: ((File) -> File)? = null,
     ): JobResult {
         val info = rom.info()
         val s = prepared.settings
@@ -151,9 +153,16 @@ object RomJob {
             var romKey: String? = null
             when (kind) {
                 OutputKind.FILE -> {
+                    val result = if (hack != null) {
+                        onStage("Copying the randomized parts into the patched game")
+                        hack(local).also { local.delete() }
+                    } else local
                     val romDoc = newDoc(folder, (outputName?.let { "$it.${info.defaultExtension}" } ?: Names.outputName(romDisplayName, actualSeed, info.defaultExtension)), created, onCreated)
-                    sha = local.inputStream().use { input -> save(romDoc) { Streams.copyHashing(input, it) } }
-                    local.delete() // frees its space before the log and the checks
+                    sha = try {
+                        result.inputStream().use { input -> save(romDoc) { Streams.copyHashing(input, it) } }
+                    } finally {
+                        result.delete() // frees its space before the log and the checks
+                    }
                     onStage("Checking the saved ROM")
                     verify(romDoc, sha)
                     savedName = romDoc.name
