@@ -47,6 +47,8 @@ data class RomUi(
     val valid: Boolean, val mascot: Bitmap?, val is3DS: Boolean, val updateVersion: String?,
     /** Patches applied to this copy of the ROM, in order (1.2.0). */
     val patches: List<String> = emptyList(),
+    /** False for a patched game the engine cannot read (Renegade Platinum): it can only be saved patched. */
+    val randomizable: Boolean = true,
 )
 
 data class ResultUi(
@@ -116,6 +118,10 @@ data class UiState(
     /** A batch is running and can be stopped between two games. */
     val canStop: Boolean = false, val stopping: Boolean = false,
 )
+
+/** Load failures of a patched game that leave it open for saving (the hack changed what the engine reads). */
+private val UNREADABLE = setOf(EngineException.Kind.LOAD_FAILED, EngineException.Kind.UNSUPPORTED, EngineException.Kind.UNREADABLE,
+    EngineException.Kind.TOO_SHORT)
 
 class Controller(private val app: Application) {
     private val engineThread = Executors.newSingleThreadExecutor { r -> Thread(null, r, "uprzx-engine", 16L shl 20) }
@@ -572,6 +578,10 @@ class Controller(private val app: Application) {
             var rom = try {
                 Engine.load(file)
             } catch (e: EngineException) {
+                if (patches.isNotEmpty() && e.kind in UNREADABLE) {
+                    keepUnreadable(file, uri, display, original, patches, ctr)
+                    return
+                }
                 val key = e.kind.bundleKey ?: throw e
                 throw AppException(Names.plain(Engine.bundle().getString(key)).replace("%s", display), e)
             }
@@ -620,6 +630,30 @@ class Controller(private val app: Application) {
         if (carry == null && _state.value.settingsName != null) applySettings()
     }
 
+    /**
+     * The patch applied but the engine cannot read the result (Renegade Platinum changes data the randomizer reads).
+     * Keep it open anyway, so it can still be saved patched; it cannot be randomized.
+     */
+    private fun keepUnreadable(file: File, uri: Uri, display: String, original: String, patches: List<String>, ctr: Boolean) {
+        val id = try {
+            java.io.RandomAccessFile(file, "r").use { f ->
+                RomCatalog.identify(f.length()) { offset, n ->
+                    val len = minOf(n.toLong(), (f.length() - offset).coerceAtLeast(0)).toInt()
+                    ByteArray(len).also { f.seek(offset); f.readFully(it) }
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+        val name = id?.name ?: original.substringBeforeLast('.')
+        model = null
+        romFile = file
+        romUri = uri
+        patches.forEach { patchStore.setGame(it, name) }
+        _state.update { it.copy(rom = RomUi(display, name, "", id?.generation ?: 0, "", false, null, ctr, null, patches, randomizable = false),
+            options = emptyList(), limit = null, warnings = emptyList(), saved = emptyList(), patchList = patchStore.list()) }
+    }
+
     /** Applies [patches] in order to [file] (deleted), each to the result of the one before. Returns the patched file. */
     private fun applyPatches(file: File, patches: List<String>): File {
         var current = file
@@ -630,11 +664,11 @@ class Controller(private val app: Application) {
                 if (patchFile.length() > PatchStore.MAX_SIZE) throw AppException("\"$name\" is too large to be a patch.")
                 val out = File(romDir, "patched$i-" + file.name)
                 try {
-                    RomPatcher.apply(current, patchFile.readBytes(), out)
+                    // Add-ons made for the same base cannot match each other's checksums once stacked: like Delta
+                    // Patcher with "checksum validation" off, only the first patch checks the ROM (Renegade Platinum).
+                    RomPatcher.apply(current, patchFile.readBytes(), out, i == 0)
                 } catch (e: PatchException) {
-                    val stacked = if (i > 0 && e.kind == PatchException.Kind.WRONG_ROM)
-                        " It may need other patches before it, or none: check the order in the patch's readme." else ""
-                    throw AppException("\"$name\" could not be applied. " + e.message + stacked)
+                    throw AppException("\"$name\" could not be applied. " + e.message)
                 }
                 current.delete()
                 current = out
@@ -1000,6 +1034,7 @@ class Controller(private val app: Application) {
         try {
             if (outOfMemory) throw AppException("Memory ran out earlier. Close and reopen the app, then try again.")
             val ui = _state.value.rom ?: throw AppException("Choose a ROM first.")
+            if (!ui.randomizable) throw AppException("The randomizer cannot read this patched game.")
             val kind = effectiveKind(_state.value)
             val p = preset
             if (p != null && p.romName != ui.name) throw AppException("The premade seed is for ${p.romName}.")

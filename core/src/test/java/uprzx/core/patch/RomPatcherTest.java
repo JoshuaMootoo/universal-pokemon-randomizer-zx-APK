@@ -101,6 +101,22 @@ class RomPatcherTest {
     }
 
     @Test
+    void stackedPatchesCanSkipTheRomChecks() throws Exception {
+        // An add-on made for the same base as another add-on: the ROM differs in a few bytes from what it expects.
+        byte[] other = res("source.dat");
+        other[3000] ^= 1; // a byte both patches keep from the ROM (the first changes are at 100 and 5000, see make.py)
+        byte[] want = res("target.dat");
+        want[3000] ^= 1;
+        for (String name : new String[]{"target.ups", "target.bps", "target.xdelta", "target-default.xdelta", "target.ips"}) {
+            assertArrayEquals(want, RomPatcher.apply(other, res(name), false), name);
+        }
+        byte[] cut = res("target.bps");
+        cut[cut.length / 2] ^= 0x10;
+        assertEquals(PatchException.Kind.DAMAGED,
+                assertThrows(PatchException.class, () -> RomPatcher.apply(res("source.dat"), cut, false)).kind, "the patch itself is still checked");
+    }
+
+    @Test
     void recognisesAnAlreadyPatchedRom() throws Exception {
         byte[] target = res("target.dat");
         assertEquals(PatchException.Kind.ALREADY_PATCHED, failure(target, res("target.bps")));

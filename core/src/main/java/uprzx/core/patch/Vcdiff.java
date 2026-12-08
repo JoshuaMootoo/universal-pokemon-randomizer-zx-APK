@@ -212,7 +212,7 @@ final class Vcdiff {
         return new Cursor(out, 0, out.length);
     }
 
-    void apply(ByteBuffer src, ByteBuffer dst) throws PatchException {
+    void apply(ByteBuffer src, ByteBuffer dst, boolean checkRom) throws PatchException {
         int out = 0;
         boolean usesSource = false;
         long[] near = new long[4];
@@ -289,7 +289,7 @@ final class Vcdiff {
                 }
             }
             if (t != limit || data.more() || addrs.more()) throw RomPatcher.damaged();
-            if ((w.indicator & VCD_ADLER32) != 0) {
+            if (checkRom && (w.indicator & VCD_ADLER32) != 0) {
                 Adler32 check = new Adler32();
                 ByteBuffer part = dst.duplicate();
                 part.limit(out + limit);

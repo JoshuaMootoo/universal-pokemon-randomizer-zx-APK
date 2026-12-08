@@ -57,7 +57,9 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                                 OutlinedButton({ c.setPatches(applied - name) }, enabled = idle) { Text("Remove") }
                             }
                         }
-                        Warning("The randomizer was made for the original games. A ROM hack may fail to randomize, or come out broken in places.")
+                        Warning(if (!rom.randomizable) "The randomizer cannot read this patched game, so it cannot be randomized. " +
+                            "You can still save it patched." else
+                            "The randomizer was made for the original games. A ROM hack may fail to randomize, or come out broken in places.")
                         Button({ c.savePatched() }, Modifier.fillMaxWidth(), enabled = idle && s.folderName != null) {
                             Text("Save the patched game")
                         }
@@ -69,7 +71,8 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                 Section("Patches in the app") {
                     Button({ import.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Import a patch file") }
                     Text("IPS, UPS, BPS and xdelta patches. Most need a clean, unmodified ROM: the hack's readme says which version. " +
-                        "If a hack has add-on patches, apply the main one first, then add the others on top.",
+                        "If a hack has add-on patches, apply the main one first, then add the others on top. Only the first patch is " +
+                        "checked against the ROM, as add-ons for the same hack do not match each other's checksums.",
                         style = MaterialTheme.typography.bodySmall)
                     if (s.patchList.isEmpty()) Text("No patches yet.")
                     Text("Patches are kept in the app and are deleted if you uninstall it.", style = MaterialTheme.typography.bodySmall)

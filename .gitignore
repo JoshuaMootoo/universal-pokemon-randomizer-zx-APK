@@ -86,3 +86,6 @@ captures/
 # Python bytecode caches
 __pycache__/
 *.pyc
+
+# ROM hack patches Joshua keeps in the project folder for testing (third-party files)
+/patches/

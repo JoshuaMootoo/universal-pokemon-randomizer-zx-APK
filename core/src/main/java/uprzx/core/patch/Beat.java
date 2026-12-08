@@ -43,13 +43,14 @@ final class Beat {
     }
 
     /** Patch checksum, then which ROM it is for. Returns the reader just after the header. */
-    private static Reader header(byte[] p, ByteBuffer src, long[] sizes) throws PatchException {
+    private static Reader header(byte[] p, ByteBuffer src, long[] sizes, boolean checkRom) throws PatchException {
         if (p.length < 4 + 3 + 12) throw RomPatcher.damaged();
         if (RomPatcher.crc32(p, 0, p.length - 4) != RomPatcher.le32(p, p.length - 4)) throw RomPatcher.damaged();
         Reader r = new Reader(p, 4);
         sizes[0] = r.number();
         sizes[1] = r.number();
         if (sizes[1] > RomPatcher.MAX_SIZE) throw RomPatcher.tooBig();
+        if (!checkRom) return r;
         long wantCrc = RomPatcher.le32(p, p.length - 12), resultCrc = RomPatcher.le32(p, p.length - 8);
         long size = src.capacity();
         if (size == sizes[0]) {
@@ -62,19 +63,19 @@ final class Beat {
         throw RomPatcher.wrongRom("it needs a ROM of " + sizes[0] + " bytes, yours is " + size);
     }
 
-    private static void checkResult(byte[] p, ByteBuffer dst) throws PatchException {
-        if (RomPatcher.crc32(dst) != RomPatcher.le32(p, p.length - 8)) throw RomPatcher.damaged();
+    private static void checkResult(byte[] p, ByteBuffer dst, boolean checkRom) throws PatchException {
+        if (checkRom && RomPatcher.crc32(dst) != RomPatcher.le32(p, p.length - 8)) throw RomPatcher.damaged();
     }
 
     // --- UPS ---
 
-    static long checkUps(byte[] p, ByteBuffer src) throws PatchException {
+    static long checkUps(byte[] p, ByteBuffer src, boolean checkRom) throws PatchException {
         long[] sizes = new long[2];
-        header(p, src, sizes);
+        header(p, src, sizes, checkRom);
         return sizes[1];
     }
 
-    static void applyUps(byte[] p, ByteBuffer src, ByteBuffer dst) throws PatchException {
+    static void applyUps(byte[] p, ByteBuffer src, ByteBuffer dst, boolean checkRom) throws PatchException {
         Reader r = new Reader(p, 4);
         r.number();
         r.number();
@@ -94,20 +95,20 @@ final class Beat {
                 if (x == 0) break;
             }
         }
-        checkResult(p, dst);
+        checkResult(p, dst, checkRom);
     }
 
     // --- BPS ---
 
-    static long checkBps(byte[] p, ByteBuffer src) throws PatchException {
+    static long checkBps(byte[] p, ByteBuffer src, boolean checkRom) throws PatchException {
         long[] sizes = new long[2];
-        Reader r = header(p, src, sizes);
+        Reader r = header(p, src, sizes, checkRom);
         long meta = r.number();
         if (meta > r.end - r.pos) throw RomPatcher.damaged();
         return sizes[1];
     }
 
-    static void applyBps(byte[] p, ByteBuffer src, ByteBuffer dst) throws PatchException {
+    static void applyBps(byte[] p, ByteBuffer src, ByteBuffer dst, boolean checkRom) throws PatchException {
         Reader r = new Reader(p, 4);
         r.number();
         r.number();
@@ -153,6 +154,6 @@ final class Beat {
             out += n;
         }
         if (out != size) throw RomPatcher.damaged();
-        checkResult(p, dst);
+        checkResult(p, dst, checkRom);
     }
 }
