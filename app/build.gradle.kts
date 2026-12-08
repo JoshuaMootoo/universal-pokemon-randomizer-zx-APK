@@ -17,12 +17,22 @@ android {
         applicationId = "com.joshuamootoo.uprzx"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "1.1.0 (engine 4.6.1)"
+        versionCode = 14
+        versionName = "1.2.0 (engine 4.6.1)"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
     }
 
     buildTypes {
+        debug {
+            // -PsideBySide: a test build that installs next to the release app (own app ID, own data), so testing
+            // never needs the release app uninstalled. Device golden scripts use the normal debug build.
+            if (project.hasProperty("sideBySide")) {
+                applicationIdSuffix = ".test"
+                versionNameSuffix = " test"
+                manifestPlaceholders["appLabel"] = "UPR ZX test build"
+            }
+        }
         release {
             // BUILD_SPEC 3: R8 stays off until every generation passes on a device (resources are looked up by name).
             isMinifyEnabled = false

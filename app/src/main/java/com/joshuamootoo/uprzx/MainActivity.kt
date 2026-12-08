@@ -90,7 +90,9 @@ private fun Home(c: Controller) {
     }
     /** "" = home, otherwise the title of the options section on screen. */
     var page by rememberSaveable { mutableStateOf("") }
-    if (s.options.isEmpty() && idle && page !in APP_PAGES) page = ""
+    // A patched game the randomizer cannot read has no options, but its Patches page stays open.
+    if (s.options.isEmpty() && idle && page !in APP_PAGES && !(page == PATCHES && s.rom != null)) page = ""
+    val canRandomize = s.rom?.randomizable == true
     BackHandler(page.isNotEmpty()) { page = parentOf(page) }
     val savePreset = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { if (it != null) c.savePreset(it) }
 
@@ -103,6 +105,7 @@ private fun Home(c: Controller) {
         else if (page == ABOUT) AboutPage(c.version, Modifier.weight(1f), { page = APP_SETTINGS }) { page = it }
         else if (page == LICENCE || page == THIRD_PARTY) LicencePage(page, Modifier.weight(1f)) { page = ABOUT }
         else if (page == PRESET) PresetPage(c, idle, Modifier.weight(1f)) { page = "" }
+        else if (page == PATCHES && s.rom != null) PatchesPage(s, c, idle, Modifier.weight(1f)) { page = "" }
         else if (page == SAVED && s.options.isNotEmpty()) SavedSettingsPage(s, c, idle, Modifier.weight(1f),
             { pickSettings.launch(arrayOf("*/*")) }) { page = "" }
         else if (page.isNotEmpty() && s.options.isNotEmpty()) OptionsPage(page, s, c, idle, Modifier.weight(1f)) { page = it }
@@ -166,12 +169,21 @@ private fun Home(c: Controller) {
                             val shown = GameNames.shown(r.name)
                             Text(shown.title, style = MaterialTheme.typography.titleMedium)
                             if (shown.details.isNotEmpty()) Text(shown.details)
-                            Text("${r.code}, generation ${r.generation}")
-                            Text("Support: " + if (r.valid) r.support else "Unofficial ROM")
+                            if (r.randomizable) {
+                                Text("${r.code}, generation ${r.generation}")
+                                Text("Support: " + if (r.valid) r.support else "Unofficial ROM")
+                            }
                         }
                     }
-                    if (!r.valid) Warning("This does not appear to be a clean, official ROM. You can still randomize it, but you may have problems.")
-                    if (r.is3DS) {
+                    if (!r.randomizable) Warning("The randomizer cannot read this patched game, so it cannot be randomized. You can " +
+                        "still save it patched, under Patches.")
+                    else if (r.hack != null) HackNote(r.hack)
+                    else if (r.patches.isNotEmpty()) Warning("Patched. The randomizer was made for the original games, so a ROM hack may fail " +
+                        "to randomize, or come out broken in places.")
+                    else if (!r.valid) Warning("This does not appear to be a clean, official ROM. You can still randomize it, but you may have problems.")
+                    PickButton(if (r.patches.isEmpty()) "None" else r.patches.joinToString(" + "), { page = PATCHES }, Modifier.fillMaxWidth(),
+                        idle, heading = PATCHES)
+                    if (r.is3DS && r.randomizable) {
                         Text("Game update: " + (r.updateVersion ?: "none"))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton({ pickUpdate.launch(arrayOf("*/*")) }, enabled = idle) { Text("Load game update") }
@@ -203,13 +215,13 @@ private fun Home(c: Controller) {
 
             // Settings and seed belong to a game (Joshua): shown once one is open.
             // Settings, Options and Seed as tabs under the ROM (Joshua), shown once a game is open.
-            if (s.preset == null && s.rom != null) {
+            if (s.preset == null && canRandomize) {
                 PrimaryTabRow(tab.coerceAtMost(2)) {
                     listOf("Settings", "Options", "Seed").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) }
                 }
             }
 
-            if (s.preset == null && s.rom != null && tab == 0) Section("") {
+            if (s.preset == null && canRandomize && tab == 0) Section("") {
                 Text(when {
                     s.settingsName != null -> s.settingsName + if (s.optionsChanged) " (changed)" else ""
                     s.optionsChanged -> "Your own options"
@@ -236,7 +248,7 @@ private fun Home(c: Controller) {
                 }) { page = SEARCH }
             }
 
-            if (s.preset == null && s.rom != null && tab == 2) Section("") {
+            if (s.preset == null && canRandomize && tab == 2) Section("") {
                 if (s.batch.enabled) Text("Batch randomizing is on: each game gets its own random seed.")
                 else OutlinedTextField(seedText, { seedText = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = idle,
                     label = { Text("Leave empty for a random seed") },
@@ -245,7 +257,7 @@ private fun Home(c: Controller) {
                 PickButton("Use a premade seed", { page = PRESET }, Modifier.fillMaxWidth(), idle)
             }
 
-            if (s.rom?.is3DS == true) Section("Save as") {
+            if (s.rom?.is3DS == true && canRandomize) Section("Save as") {
                 val kind = c.effectiveKind(s)
                 OutputKind.entries.forEach { k ->
                     val possible = k != OutputKind.FILE || s.rom?.updateVersion == null
@@ -285,7 +297,7 @@ private fun Home(c: Controller) {
                     } else start()
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                enabled = idle && s.rom != null && s.folderName != null && (s.batch.enabled || s.preset != null || seed is Names.SeedInput.Ok) &&
+                enabled = idle && canRandomize && s.folderName != null && (s.batch.enabled || s.preset != null || seed is Names.SeedInput.Ok) &&
                     s.preset?.ready != false,
             ) { Text(if (s.batch.enabled && s.preset == null) "Randomize and save ${s.batch.count} games" else "Randomize and save") }
         }
@@ -331,3 +343,12 @@ internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit)
 
 @Composable
 internal fun Warning(text: String) = Text(text, color = MaterialTheme.colorScheme.error)
+
+/** A hack the randomizer cannot read, randomized by its guide's method (1.2.0). */
+@Composable
+internal fun HackNote(h: HackUi) {
+    Warning("The randomizer cannot read this patched game directly, so it uses ${h.method}: your options are applied to the " +
+        "original game, then the parts you randomized are copied into the patched game.")
+    Text("Copied over: " + h.parts.joinToString(", ").lowercase() + ". Not copied: ${h.notCarried}. Anything you leave " +
+        "unchanged keeps the hack's version.", style = MaterialTheme.typography.bodySmall)
+}

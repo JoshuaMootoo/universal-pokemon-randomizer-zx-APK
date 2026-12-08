@@ -104,13 +104,14 @@ internal fun copyText(context: android.content.Context, label: String, text: Str
 @Composable
 internal fun SaveDialog(s: UiState, close: () -> Unit, save: (String) -> Unit) =
     NameDialog("Save the current options", s.settingsName?.takeIf { it in s.saved } ?: "",
-        { n -> s.saved.firstOrNull { it.equals(n, true) }?.let { "This replaces $it" } }, blocked = false, close, save)
+        { n -> s.saved.firstOrNull { it.equals(n, true) }?.let { "This replaces $it" } }, blocked = false, close, ok = save)
 
 @Composable
-private fun NameDialog(title: String, start: String, note: (String) -> String?, blocked: Boolean, close: () -> Unit, ok: (String) -> Unit) {
+internal fun NameDialog(title: String, start: String, note: (String) -> String?, blocked: Boolean, close: () -> Unit,
+                        validName: (String) -> Boolean = SettingsStore::validName, ok: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf(start) }
     val message = note(text.trim())
-    val valid = SettingsStore.validName(text)
+    val valid = validName(text)
     AlertDialog(close, title = { Text(title) },
         text = {
             OutlinedTextField(text, { text = it }, singleLine = true, label = { Text("Name") },

@@ -26,6 +26,24 @@ object Names {
         return outputStem(romDisplayName, seed) + ".$extension"
     }
 
+    /** The open game's name with its patches (1.2.0): "Pokemon Platinum (Renegade Platinum).nds". */
+    fun patchedName(displayName: String, patches: List<String>): String {
+        if (patches.isEmpty()) return displayName
+        val dot = displayName.lastIndexOf('.')
+        val stem = if (dot > 0) displayName.substring(0, dot) else displayName
+        val ext = if (dot > 0) displayName.substring(dot) else ""
+        return "$stem (${patches.joinToString(" + ")})$ext"
+    }
+
+    /** File name for a patched game saved without randomizing. */
+    fun savedPatchedName(displayName: String): String {
+        val dot = displayName.lastIndexOf('.')
+        val ext = if (dot > 0) displayName.substring(dot + 1).replace(Regex("[^A-Za-z0-9]+"), "").ifEmpty { "bin" } else "bin"
+        val stem = (if (dot > 0) displayName.substring(0, dot) else displayName).replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1f]+"), "_")
+            .trim(' ', '.').take(150).ifEmpty { "rom" }
+        return "$stem.$ext"
+    }
+
     fun outputStem(romDisplayName: String, seed: Long): String {
         val stem = romDisplayName.substringBeforeLast('.').replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1f]+"), "_")
             .trim(' ', '.').take(100).ifEmpty { "rom" }
@@ -147,6 +165,19 @@ object Streams {
     private const val SYNC_EVERY = 64L shl 20
 
     fun sha256(input: InputStream): String = copyHashing(input, null)
+
+    /** Copies at most [limit] bytes; more is an error, so a huge file chosen by mistake is not copied in full. */
+    fun copyLimited(input: InputStream, output: OutputStream, limit: Long) {
+        val buf = ByteArray(1 shl 16)
+        var total = 0L
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) return
+            total += n
+            if (total > limit) throw java.io.IOException("file larger than $limit bytes")
+            output.write(buf, 0, n)
+        }
+    }
 
     /** Reads up to n bytes (InputStream.readNBytes is not on older Android). */
     fun head(input: InputStream, n: Int): ByteArray {

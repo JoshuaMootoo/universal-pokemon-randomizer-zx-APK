@@ -4,6 +4,15 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
+## 1.2.0 (2026-12-08)
+
+- NEW: ROM patches. Import IPS, UPS, BPS and xdelta patches into the app once, then pick one on a game's screen under Patches: the game is patched in the app, then randomized as usual. Your ROM file is not changed.
+- NEW: Patches can be stacked in order, for hacks with add-on patches.
+- NEW: "Save the patched game" saves the patched game without randomizing it.
+- NEW: Randomizing Renegade Platinum. The randomizer cannot read it directly, so the app follows the hack's own guide: your options are applied to plain Platinum, then the randomized base stats, types, abilities, evolutions, starters, trades, moves, movesets and wild Pokemon are copied into the patched game. No PC tool needed. Trainers, gift and static Pokemon, TMs, field items and text are not carried over.
+- UPS, BPS and xdelta check that the patch fits your ROM and say so if it does not, or if the ROM is already patched. IPS cannot check this.
+- The randomizer was made for the original games, so a ROM hack may fail to randomize or come out broken in places.
+
 ## 1.1.0 (2026-12-02)
 
 - NEW: A ROMs folder. Choose the folder with your games, at the first start or in App settings, and the main screen lists them by name: tap one to open it.
