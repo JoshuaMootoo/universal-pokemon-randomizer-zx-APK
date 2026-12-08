@@ -47,6 +47,15 @@ class PatchStore(private val root: File) {
                 .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }.thenBy { it.name })
         }
 
+    /** Puts these patches in this order, in the places they already take in the list; others stay where they are (drag). */
+    fun arrange(names: List<String>) {
+        val all = list().map { it.name }
+        val wanted = names.filter { it in all }.distinct()
+        val set = wanted.toSet()
+        val next = wanted.iterator()
+        saveOrder(all.map { if (it in set) next.next() else it })
+    }
+
     /**
      * Moves a patch up ([by] = -1) or down (+1) among the patches of its own group (or of no group), so a group can
      * hold a hack's patches in the order they are applied (1.3.0). Does nothing at either end.

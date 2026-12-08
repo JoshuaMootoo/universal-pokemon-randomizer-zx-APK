@@ -9,6 +9,7 @@ package com.joshuamootoo.uprzx
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -17,6 +18,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -52,6 +59,7 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
     }
     fun move(i: Int, by: Int) = setDraft(draft.toMutableList().also { val p = it.removeAt(i); it.add(i + by, p) })
 
+    val drag = remember { Drag() }
     var managing by rememberSaveable { mutableStateOf<String?>(null) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
@@ -102,12 +110,16 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                     if (draft.isEmpty()) Text("Tick patches below to add them here.", style = MaterialTheme.typography.bodySmall)
                     else Text("They are applied from top to bottom. Put the hack's main patch first and its add-ons after it. " +
                         "Only the first one is checked against the ROM.", style = MaterialTheme.typography.bodySmall)
-                    draft.forEachIndexed { i, name ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${i + 1}. $name", Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            TextButton({ move(i, -1) }, enabled = i > 0) { Text("Up") }
-                            TextButton({ move(i, 1) }, enabled = i < draft.size - 1) { Text("Down") }
-                            TextButton({ setDraft(draft - name) }) { Text("Remove") }
+                    val shown = drag.shown(draft)
+                    shown.forEachIndexed { i, name ->
+                        key(name) {
+                            Row(Modifier.dragged(drag, name), verticalAlignment = Alignment.CenterVertically) {
+                                DragHandle(drag, name, { draft }, true) { setDraft(it) }
+                                Text("${i + 1}. $name", Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                TextButton({ move(i, -1) }, enabled = i > 0) { Text("Up") }
+                                TextButton({ move(i, 1) }, enabled = i < draft.size - 1) { Text("Down") }
+                                TextButton({ setDraft(draft - name) }) { Text("Remove") }
+                            }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -125,19 +137,23 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                     OutlinedButton({ naming = "" }, Modifier.fillMaxWidth(), enabled = idle) { Text("New group") }
                     Text("IPS, UPS, BPS and xdelta patches. You can pick several files at once. Most need a clean, unmodified ROM: " +
                         "the hack's readme says which version.", style = MaterialTheme.typography.bodySmall)
-                    Text("▲ and ▼ sort the patches in a group, for example in the order the hack's readme applies them. " +
+                    Text("Drag ≡, or use ▲ and ▼, to sort the patches in a group, for example in the order the hack's readme applies them. " +
                         "Ticked patches go into Patches to apply in that order.", style = MaterialTheme.typography.bodySmall)
                     if (s.patchList.isEmpty()) Text("No patches yet.")
                     Text("Patches are kept in the app and are deleted if you uninstall it.", style = MaterialTheme.typography.bodySmall)
                 }
             }
-            val row: @Composable (PatchStore.Entry, Int, Int) -> Unit = { p, i, n ->
+            val row: @Composable (PatchStore.Entry, Int, List<PatchStore.Entry>) -> Unit = { p, i, mates ->
                 PatchRow(p, p.name in draft, p.name in applied, idle, { on -> tick(p, on) },
                     up = if (i > 0) { { c.reorderPatch(p.name, -1) } } else null,
-                    down = if (i < n - 1) { { c.reorderPatch(p.name, 1) } } else null) { managing = p.name }
+                    down = if (i < mates.size - 1) { { c.reorderPatch(p.name, 1) } } else null,
+                    modifier = Modifier.dragged(drag, p.name),
+                    handle = { DragHandle(drag, p.name, { mates.map { it.name } }, idle) { c.arrangePatches(it) } }) { managing = p.name }
             }
             // With no groups at all, the patches are listed on their own.
-            if (s.patchGroups.isEmpty()) itemsIndexed(s.patchList, key = { _, p -> "patch:" + p.name }) { i, p -> row(p, i, s.patchList.size) }
+            if (s.patchGroups.isEmpty()) drag.shown(s.patchList).let { list ->
+                itemsIndexed(list, key = { _, p -> "patch:" + p.name }) { i, p -> row(p, i, list) }
+            }
             val sections = s.patchGroups.map { g -> g to s.patchList.filter { it.group == g } } +
                 listOf<Pair<String?, List<PatchStore.Entry>>>(null to s.patchList.filter { it.group == null || it.group !in s.patchGroups })
             if (s.patchGroups.isNotEmpty()) sections.forEach { (group, entries) ->
@@ -158,7 +174,8 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                     if (entries.isEmpty()) item(key = "empty:$key") {
                         Text("Empty. Import patches into it, or use a patch's More, then Move to a group.", style = MaterialTheme.typography.bodySmall)
                     }
-                    itemsIndexed(entries, key = { _, p -> "patch:" + p.name }) { i, p -> row(p, i, entries.size) }
+                    val list = drag.shown(entries)
+                    itemsIndexed(list, key = { _, p -> "patch:" + p.name }) { i, p -> row(p, i, list) }
                 }
             }
         }
@@ -252,11 +269,12 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
     }
 }
 
-/** One patch: the tick puts it in (or takes it out of) the list to apply; the arrows move it within its group. */
+/** One patch: the tick puts it in (or takes it out of) the list to apply; the handle and arrows move it within its group. */
 @Composable
 private fun PatchRow(p: PatchStore.Entry, ticked: Boolean, applied: Boolean, idle: Boolean, tick: (Boolean) -> Unit,
-                     up: (() -> Unit)?, down: (() -> Unit)?, more: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+                     up: (() -> Unit)?, down: (() -> Unit)?, modifier: Modifier, handle: @Composable () -> Unit, more: () -> Unit) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        handle()
         Checkbox(ticked, tick)
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(p.name, style = MaterialTheme.typography.bodyLarge)
@@ -268,5 +286,74 @@ private fun PatchRow(p: PatchStore.Entry, ticked: Boolean, applied: Boolean, idl
             TextButton({ down?.invoke() }, enabled = idle && down != null, contentPadding = PaddingValues(0.dp)) { Text("▼") }
         }
         OutlinedButton(more, enabled = idle) { Text("More") }
+    }
+}
+
+/**
+ * Drag to reorder (1.3.0, Joshua asked for it): one row at a time on the page. While a row is held, [order] is the
+ * list as it will be when let go; the row follows the finger and swaps past a neighbour once over half of it.
+ * Rows are assumed to be about the same height, which they are in these lists.
+ */
+private class Drag {
+    var key by mutableStateOf<String?>(null)
+    var offset by mutableFloatStateOf(0f)
+    var order by mutableStateOf<List<String>>(emptyList())
+    var height = 1f
+
+    fun by(dy: Float) {
+        offset += dy
+        val k = key ?: return
+        val i = order.indexOf(k)
+        if (offset > height / 2 && i in 0 until order.size - 1) {
+            order = order.toMutableList().also { it.add(i + 1, it.removeAt(i)) }
+            offset -= height
+        } else if (offset < -height / 2 && i > 0) {
+            order = order.toMutableList().also { it.add(i - 1, it.removeAt(i)) }
+            offset += height
+        }
+    }
+
+    /** The list as shown: in the dragged order if the held row is in it. */
+    fun shown(names: List<String>): List<String> =
+        if (key != null && key in names && order.toSet() == names.toSet()) order else names
+
+    @JvmName("shownEntries")
+    fun shown(entries: List<PatchStore.Entry>): List<PatchStore.Entry> {
+        val names = entries.map { it.name }
+        val order = shown(names)
+        if (order === names) return entries
+        val by = entries.associateBy { it.name }
+        return order.map { by.getValue(it) }
+    }
+}
+
+private fun Modifier.dragged(d: Drag, key: String): Modifier =
+    zIndex(if (d.key == key) 1f else 0f).graphicsLayer { translationY = if (d.key == key) d.offset else 0f }
+
+/** Hold and drag to move the row. [done] gets the new order when let go, if it changed. */
+@Composable
+private fun DragHandle(d: Drag, key: String, order: () -> List<String>, enabled: Boolean, done: (List<String>) -> Unit) {
+    val currentOrder by rememberUpdatedState(order)
+    val currentDone by rememberUpdatedState(done)
+    var rowHeight by remember { mutableFloatStateOf(1f) }
+    Box(Modifier.size(40.dp, 48.dp).onGloballyPositioned { c -> c.parentLayoutCoordinates?.let { rowHeight = it.size.height.toFloat() } }
+        .pointerInput(key, enabled) {
+            if (!enabled) return@pointerInput
+            fun end() {
+                val before = currentOrder()
+                val after = d.order
+                d.key = null
+                d.offset = 0f
+                if (after != before && after.toSet() == before.toSet()) currentDone(after)
+            }
+            detectDragGestures(
+                onDragStart = { d.order = currentOrder(); d.height = rowHeight; d.offset = 0f; d.key = key },
+                onDragEnd = { end() }, onDragCancel = { end() }) { change, amount ->
+                change.consume()
+                d.by(amount.y)
+            }
+        }.semantics { contentDescription = "Drag to move" }, contentAlignment = Alignment.Center) {
+        Text("≡", style = MaterialTheme.typography.titleLarge,
+            color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outline)
     }
 }

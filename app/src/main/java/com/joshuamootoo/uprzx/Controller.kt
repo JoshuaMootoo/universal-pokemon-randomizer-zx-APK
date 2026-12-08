@@ -806,6 +806,12 @@ class Controller(private val app: Application) {
         refreshPatches()
     }
 
+    /** The order after a drag (1.3.0). */
+    fun arrangePatches(names: List<String>) = submit("Moving", "The patch could not be moved.") {
+        patchStore.arrange(names)
+        refreshPatches()
+    }
+
     fun movePatch(name: String, group: String?) = submit("Moving", "The patch could not be moved.") {
         patchStore.setGroup(name, group)
         refreshPatches()

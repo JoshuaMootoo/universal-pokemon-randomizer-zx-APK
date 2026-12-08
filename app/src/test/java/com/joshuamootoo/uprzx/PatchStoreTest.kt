@@ -112,6 +112,8 @@ class PatchStoreTest {
         store.add("E", patch("BPS1", "e"), "Hack") // new ones go last
         assertEquals(listOf("D", "B", "E"), store.list().filter { it.group == "Hack" }.map { it.name })
         assertThrows(IOException::class.java) { store.reorder("gone", 1) }
+        store.arrange(listOf("E", "D", "gone", "B")) // after a drag
+        assertEquals(listOf("E", "D", "Other", "B"), store.names()) // Other keeps its place
     }
 
     @Test fun patchedGameNames() {
