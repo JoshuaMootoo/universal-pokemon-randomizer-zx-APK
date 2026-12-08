@@ -204,6 +204,21 @@ object RomJob {
         }
     }
 
+    /** Saves a copy of [file] into [folder] as [name] (never overwriting), read back and checked. Returns the saved name. */
+    fun saveCopy(file: File, folder: OutputFolder, name: String, onCreated: (OutputItem) -> Unit = {}): String {
+        val created = mutableListOf<OutputItem>()
+        var ok = false
+        try {
+            val doc = newDoc(folder, name, created, onCreated)
+            val sha = file.inputStream().use { input -> save(doc) { Streams.copyHashing(input, it) } }
+            verify(doc, sha)
+            ok = true
+            return doc.name
+        } finally {
+            if (!ok) created.forEach { doc -> try { doc.delete() } catch (_: Exception) { } }
+        }
+    }
+
     private fun newDoc(folder: OutputFolder, name: String, created: MutableList<OutputItem>, onCreated: (OutputItem) -> Unit): OutputDoc {
         try {
             return folder.create(name).also { created += it; onCreated(it) }

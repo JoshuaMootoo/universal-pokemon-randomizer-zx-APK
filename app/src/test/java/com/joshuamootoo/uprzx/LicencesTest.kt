@@ -15,7 +15,7 @@ class LicencesTest {
 
     @Test fun thirdParty() {
         val t = Licences.text(THIRD_PARTY)
-        for (part in listOf("Dabomstew", "Ajarmar", "Kaphotics", "Nick Kraayenbrink", "loadingNOW", "Apache License", "END OF TERMS AND CONDITIONS")) {
+        for (part in listOf("Dabomstew", "Ajarmar", "Kaphotics", "Nick Kraayenbrink", "loadingNOW", "Lasse Collin", "Apache License", "END OF TERMS AND CONDITIONS")) {
             assertTrue(part, t.contains(part))
         }
     }

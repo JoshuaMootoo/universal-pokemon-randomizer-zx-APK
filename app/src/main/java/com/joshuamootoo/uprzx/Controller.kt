@@ -30,6 +30,9 @@ import uprzx.core.EngineException
 import uprzx.core.LoadedRom
 import uprzx.core.Presets
 import uprzx.core.options.OptionModel
+import uprzx.core.patch.PatchException
+import uprzx.core.patch.PatchFormat
+import uprzx.core.patch.RomPatcher
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -42,6 +45,8 @@ class UprzxApp : Application() {
 data class RomUi(
     val fileName: String, val name: String, val code: String, val generation: Int, val support: String,
     val valid: Boolean, val mascot: Bitmap?, val is3DS: Boolean, val updateVersion: String?,
+    /** Patches applied to this copy of the ROM, in order (1.2.0). */
+    val patches: List<String> = emptyList(),
 )
 
 data class ResultUi(
@@ -80,6 +85,8 @@ data class UiState(
     val optionsChanged: Boolean = false,
     /** Settings saved in the app for the open game. */
     val saved: List<String> = emptyList(),
+    /** Patches kept in the app, for every game (1.2.0). */
+    val patchList: List<PatchStore.Entry> = emptyList(),
     /** A file ready for Android's share sheet; the screen opens it and calls shareOpened. */
     val share: Uri? = null,
     val options: List<OptionModel.Section> = emptyList(),
@@ -127,6 +134,7 @@ class Controller(private val app: Application) {
     private val outDir = File(workDir, "out")
     private val settingsFile = File(workDir, "settings.rnqs")
     private val store = SettingsStore(File(app.filesDir, "settings"))
+    private val patchStore = PatchStore(File(app.filesDir, "patches"))
     /** Game updates, one per game code, kept until unloaded (desktop remembers their paths instead). */
     private val updateDir = File(app.noBackupFilesDir, "updates")
     private val marker = File(app.noBackupFilesDir, "job.running")
@@ -135,6 +143,8 @@ class Controller(private val app: Application) {
 
     // Engine thread only:
     private var romFile: File? = null
+    /** Where the open ROM came from: patching starts again from it, as the copy in the app may be patched. */
+    private var romUri: Uri? = null
     private var loaded: LoadedRom? = null
     private var model: OptionModel? = null
     /** The settings on screen came from this game's saved list, so they are not carried over to another ROM. */
@@ -156,7 +166,8 @@ class Controller(private val app: Application) {
                 outDir.mkdirs()
                 val notice = recoverInterruptedJob()
                 val folder = restoreFolder()
-                _state.update { it.copy(engineReady = true, stage = null, folderName = folder, notice = notice, romsFolderName = restoreRomsFolder()) }
+                _state.update { it.copy(engineReady = true, stage = null, folderName = folder, notice = notice, romsFolderName = restoreRomsFolder(),
+                    patchList = patchStore.list()) }
                 scanLibrary()
             } catch (t: Throwable) {
                 _state.update { it.copy(stage = null, error = error("The randomizer could not start.", t)) }
@@ -515,15 +526,27 @@ class Controller(private val app: Application) {
 
     fun chooseRom(uri: Uri) = submit("Copying the ROM", "The ROM could not be loaded.") { openRom(uri) }
 
-    private fun openRom(uri: Uri) {
-        val display = Saf.displayName(resolver, uri) ?: "rom.bin"
+    /** The options on screen, carried over when the same game is opened again with other patches. */
+    private class Carry(val settings: String?, val settingsName: String?, val changed: Boolean, val fromList: Boolean,
+                        val importPending: Boolean, val warnings: List<String>)
+
+    private fun openRom(uri: Uri, patches: List<String> = emptyList(), carry: Carry? = null) {
+        val original = Saf.displayName(resolver, uri) ?: "rom.bin"
         val header = open(uri).use { Streams.head(it, 0x104) }
-        val ctr = Names.looksLike3DS(display, header)
+        if (PatchFormat.detect(header) != null) {
+            throw AppException("That is a patch file, not a game. Open the game first, then add the patch under Patches on the game's screen.")
+        }
+        val ctr = Names.looksLike3DS(original, header)
+        val display = Names.patchedName(original, patches)
         closeLoaded()
         romFile = null
+        romUri = null
         _state.update { it.copy(rom = null, warnings = emptyList(), result = null, options = emptyList(), limit = null) }
         model = null
-        if (fromList) {
+        if (carry != null) {
+            fromList = carry.fromList
+            importPending = carry.importPending
+        } else if (fromList) {
             settingsFile.delete()
             fromList = false
             _state.update { it.copy(settingsName = null) }
@@ -536,13 +559,15 @@ class Controller(private val app: Application) {
             -1L
         }
         val free = StatFs(romDir.path).availableBytes
-        val need = if (ctr) Names.freeSpaceToOpen3DS(size) else Names.freeSpaceNeeded(size)
+        // A patch writes a second copy before the first is deleted.
+        val need = (if (ctr) Names.freeSpaceToOpen3DS(size) else Names.freeSpaceNeeded(size)) + if (patches.isEmpty()) 0 else size
         if (size > 0 && free < need) {
             throw AppException("Not enough free space: this ROM needs about ${mb(need)} MB free, and the phone has ${mb(free)} MB.")
         }
-        val file = File(romDir, Names.sanitise(display))
+        var file = File(romDir, Names.sanitise(original))
         try {
             open(uri).use { input -> file.outputStream().use { Streams.copyHashing(input, it) } }
+            file = applyPatches(file, patches)
             stage("Reading the ROM")
             var rom = try {
                 Engine.load(file)
@@ -570,10 +595,14 @@ class Controller(private val app: Application) {
             } catch (_: Exception) {
                 null // decoration only
             }
-            model = OptionModel(rom.handler())
+            model = OptionModel(rom.handler()).also { m -> carry?.settings?.let { m.load(Settings.fromString(it)) } }
             romFile = file
-            publish(changed = false)
-            _state.update { it.copy(rom = RomUi(display, i.name, i.code, i.generation, i.supportLevel, i.valid, mascot, i.is3DS, i.gameUpdateVersion)) }
+            romUri = uri
+            publish(changed = carry?.changed ?: false)
+            patches.forEach { patchStore.setGame(it, i.name) }
+            _state.update { it.copy(rom = RomUi(display, i.name, i.code, i.generation, i.supportLevel, i.valid, mascot, i.is3DS, i.gameUpdateVersion, patches),
+                warnings = carry?.warnings ?: emptyList(), settingsName = if (carry != null) carry.settingsName else it.settingsName,
+                patchList = patchStore.list()) }
         } catch (t: Throwable) {
             closeLoaded()
             model = null
@@ -588,7 +617,112 @@ class Controller(private val app: Application) {
                 .replaceFirst("%s", preset!!.romName).replaceFirst("%s", _state.value.rom!!.name))
         }
         // A settings file chosen before this ROM is applied to it.
-        if (_state.value.settingsName != null) applySettings()
+        if (carry == null && _state.value.settingsName != null) applySettings()
+    }
+
+    /** Applies [patches] in order to [file] (deleted), each to the result of the one before. Returns the patched file. */
+    private fun applyPatches(file: File, patches: List<String>): File {
+        var current = file
+        try {
+            patches.forEachIndexed { i, name ->
+                stage(if (patches.size == 1) "Applying the patch" else "Applying patch ${i + 1} of ${patches.size}")
+                val patchFile = patchStore.get(name)
+                if (patchFile.length() > PatchStore.MAX_SIZE) throw AppException("\"$name\" is too large to be a patch.")
+                val out = File(romDir, "patched$i-" + file.name)
+                try {
+                    RomPatcher.apply(current, patchFile.readBytes(), out)
+                } catch (e: PatchException) {
+                    val stacked = if (i > 0 && e.kind == PatchException.Kind.WRONG_ROM)
+                        " It may need other patches before it, or none: check the order in the patch's readme." else ""
+                    throw AppException("\"$name\" could not be applied. " + e.message + stacked)
+                }
+                current.delete()
+                current = out
+            }
+            return current
+        } catch (t: Throwable) {
+            current.delete()
+            file.delete()
+            throw t
+        }
+    }
+
+    /** Opens the same game again with these patches, in this order, keeping the options. On failure the game stays as it was. */
+    fun setPatches(patches: List<String>) = submit("Applying the patch", "The patch could not be applied.") {
+        val uri = romUri ?: throw AppException("Choose a ROM first.")
+        val before = _state.value.rom?.patches ?: emptyList()
+        if (patches == before) return@submit
+        val s = _state.value
+        val carry = Carry(model?.settings()?.toString(), s.settingsName, s.optionsChanged, fromList, importPending, s.warnings)
+        try {
+            openRom(uri, patches, carry)
+        } catch (t: Throwable) {
+            try {
+                openRom(uri, before, carry)
+            } catch (_: Throwable) { // the ROM itself is gone or unreadable: the first error says more
+            }
+            throw t
+        }
+    }
+
+    private fun refreshPatches() = _state.update { it.copy(patchList = patchStore.list()) }
+
+    /** Copies a patch file into the app. Nothing is applied until it is chosen. */
+    fun importPatch(uri: Uri) = submit("Adding the patch", "The patch could not be added.") {
+        val display = Saf.displayName(resolver, uri) ?: "patch"
+        val size = try { resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L } catch (_: Exception) { -1L }
+        if (size > PatchStore.MAX_SIZE) throw AppException("That file is too large to be a patch.")
+        val temp = File(outDir, "import.patch")
+        try {
+            open(uri).use { input -> temp.outputStream().use { out -> Streams.copyLimited(input, out, PatchStore.MAX_SIZE) } }
+            if (PatchStore.formatOf(temp) == null) {
+                throw AppException("That is not a patch file the app can use. It reads IPS, UPS, BPS and xdelta patches.")
+            }
+            patchStore.find(temp)?.let { throw AppException("This patch is already in the app, as \"$it\".") }
+            val name = patchStore.add(PatchStore.nameFor(display), temp)
+            refreshPatches()
+            _state.update { it.copy(notice = "Added the patch \"$name\".") }
+        } finally {
+            temp.delete()
+        }
+    }
+
+    fun renamePatch(from: String, to: String) = submit("Renaming", "The patch could not be renamed.") {
+        val name = patchStore.rename(from, to)
+        refreshPatches()
+        _state.update { s -> s.copy(rom = s.rom?.copy(patches = s.rom.patches.map { if (it == from) name else it })) }
+    }
+
+    /** Removes it from the app. A game already open with it stays patched until it is closed. */
+    fun deletePatch(name: String) = submit("Deleting", "The patch could not be deleted.") {
+        patchStore.delete(name)
+        refreshPatches()
+    }
+
+    fun exportPatch(name: String, uri: Uri) = submit("Exporting", "The patch could not be exported.") {
+        val doc = export(patchStore.get(name), uri)
+        _state.update { it.copy(notice = "Exported $name to ${doc.name}.") }
+    }
+
+    fun patchExportName(name: String): String = PatchStore.exportName(name, _state.value.patchList.firstOrNull { it.name == name }?.format)
+
+    fun sharePatch(name: String) = submit("Preparing to share", "The patch could not be shared.") {
+        val dir = File(app.cacheDir, "share").apply { deleteRecursively(); mkdirs() }
+        val copy = patchStore.get(name).copyTo(File(dir, patchExportName(name)), overwrite = true)
+        _state.update { it.copy(share = FileProvider.getUriForFile(app, app.packageName + ".share", copy)) }
+    }
+
+    /** Saves the patched game, not randomized, into the output folder (Joshua's choice for 1.2.0). */
+    fun savePatched() = submit("Saving the patched game", "The patched game could not be saved.") {
+        val ui = _state.value.rom ?: throw AppException("Choose a ROM first.")
+        if (ui.patches.isEmpty()) throw AppException("No patch is applied.")
+        val folder = folderUri() ?: throw AppException("Choose an output folder first.")
+        val file = romFile ?: throw AppException("Choose a ROM first.")
+        closeLoaded() // the engine reads the file while it is loaded; a fresh load follows when needed
+        marker.writeText("")
+        val name = RomJob.saveCopy(file, SafFolder(resolver, folder), Names.savedPatchedName(ui.fileName)) { marker.appendText(it.key + "\n") }
+        marker.delete()
+        _state.update { it.copy(notice = "Saved $name to ${it.folderName}. It is the patched game, not randomized.") }
     }
 
     private fun updateFile(code: String) = File(updateDir, "update_" + code.replace(Regex("[^A-Za-z0-9-]"), "_") + ".cia")

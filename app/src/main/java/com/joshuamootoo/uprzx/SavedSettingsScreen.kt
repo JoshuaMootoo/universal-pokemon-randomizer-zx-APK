@@ -107,10 +107,11 @@ internal fun SaveDialog(s: UiState, close: () -> Unit, save: (String) -> Unit) =
         { n -> s.saved.firstOrNull { it.equals(n, true) }?.let { "This replaces $it" } }, blocked = false, close, save)
 
 @Composable
-private fun NameDialog(title: String, start: String, note: (String) -> String?, blocked: Boolean, close: () -> Unit, ok: (String) -> Unit) {
+internal fun NameDialog(title: String, start: String, note: (String) -> String?, blocked: Boolean, close: () -> Unit,
+                        validName: (String) -> Boolean = SettingsStore::validName, ok: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf(start) }
     val message = note(text.trim())
-    val valid = SettingsStore.validName(text)
+    val valid = validName(text)
     AlertDialog(close, title = { Text(title) },
         text = {
             OutlinedTextField(text, { text = it }, singleLine = true, label = { Text("Name") },

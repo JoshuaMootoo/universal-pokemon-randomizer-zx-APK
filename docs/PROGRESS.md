@@ -36,6 +36,12 @@ Joshua asked for a download and "what changed" page on GitHub. Ready: `CHANGELOG
 Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APKs and start on the emulator, each installed over the previous one; a file in the app's storage survives the update.
 The signing key exists (Joshua, 2026-12-01). Joshua wants 1.0.0 as the main download. Publishing waits for an OK in words.
 
+## 1.2.0 ROM patches — status (2026-12-08, in progress)
+Joshua's design choice: a patch library kept in the app (import, rename, delete, export, share), patches applied to the open game in order (stacking, for hacks with add-on patches), and "Save the patched game" without randomizing.
+- `:core` `uprzx.core.patch`: IPS (+ Lunar truncation), UPS, BPS, xdelta/VCDIFF incl. xdelta3's default LZMA secondary compression (one .xz stream per section kind, continued across windows; dependency `org.tukaani:xz`, 0BSD). DJW/FGK refused with a message. ROM and output are memory-mapped (2 GB limit). `RomPatcherTest`: 9 tests on made-up data from other people's encoders (`tools/patch-fixtures/make.py`), passed in the cloud. 128 MB xdelta: 0.3 s on the PC JVM.
+- App: `PatchStore`, `PatchesScreen.kt`, Controller `setPatches`/`importPatch`/`savePatched`; patched copy made between copying the ROM and loading it. Options are kept when patches change.
+- NOT VERIFIED: `:app` build and unit tests (cloud cannot reach Google Maven), anything on the phone, any real ROM hack patch.
+
 ## 1.1.0 — status (2026-12-02)
 ROMs folder (read-only persisted permission) and a games list on the main screen: tap to open, a greyed "0" or the number of saved settings with a drop-down to open the game with one of them (Joshua's design). `RomCatalog` names games from their first bytes with the engine's own tables and header checks; `GameLibrary` lists the folder (3 levels) and remembers names until a file changes. No engine change.
 

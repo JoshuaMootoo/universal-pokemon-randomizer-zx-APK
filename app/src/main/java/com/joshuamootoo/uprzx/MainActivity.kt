@@ -103,6 +103,7 @@ private fun Home(c: Controller) {
         else if (page == ABOUT) AboutPage(c.version, Modifier.weight(1f), { page = APP_SETTINGS }) { page = it }
         else if (page == LICENCE || page == THIRD_PARTY) LicencePage(page, Modifier.weight(1f)) { page = ABOUT }
         else if (page == PRESET) PresetPage(c, idle, Modifier.weight(1f)) { page = "" }
+        else if (page == PATCHES && s.rom != null) PatchesPage(s, c, idle, Modifier.weight(1f)) { page = "" }
         else if (page == SAVED && s.options.isNotEmpty()) SavedSettingsPage(s, c, idle, Modifier.weight(1f),
             { pickSettings.launch(arrayOf("*/*")) }) { page = "" }
         else if (page.isNotEmpty() && s.options.isNotEmpty()) OptionsPage(page, s, c, idle, Modifier.weight(1f)) { page = it }
@@ -170,7 +171,11 @@ private fun Home(c: Controller) {
                             Text("Support: " + if (r.valid) r.support else "Unofficial ROM")
                         }
                     }
-                    if (!r.valid) Warning("This does not appear to be a clean, official ROM. You can still randomize it, but you may have problems.")
+                    if (r.patches.isNotEmpty()) Warning("Patched. The randomizer was made for the original games, so a ROM hack may fail " +
+                        "to randomize, or come out broken in places.")
+                    else if (!r.valid) Warning("This does not appear to be a clean, official ROM. You can still randomize it, but you may have problems.")
+                    PickButton(if (r.patches.isEmpty()) "None" else r.patches.joinToString(" + "), { page = PATCHES }, Modifier.fillMaxWidth(),
+                        idle, heading = PATCHES)
                     if (r.is3DS) {
                         Text("Game update: " + (r.updateVersion ?: "none"))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
