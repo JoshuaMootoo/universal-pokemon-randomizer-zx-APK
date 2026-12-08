@@ -127,7 +127,9 @@ class PatchStoreTest {
         store.setGame("Fix", "Pokemon Emerald (U)")
         store.arrange(listOf("Speed", "Renegade", "Fix", "Loose"))
 
-        assertEquals(4, PatchStore.migrate(root, "Pokemon Red (U)"))
+        assertEquals(3, PatchStore.migrate(root, null)) // opening a game: only patches with a known game move
+        assertEquals(listOf("Loose"), PatchStore.unsorted(root))
+        assertEquals(1, PatchStore.migrate(root, "Pokemon Red (U)")) // the user said they are for Red
         assertEquals(emptyList<String>(), store.names())
         val plat = PatchStore.forGame(root, "Pokemon Platinum (U)")
         assertEquals(listOf("Speed", "Renegade"), plat.names()) // with its group-mate, order kept

@@ -264,20 +264,24 @@ class PatchStore(private val root: File) {
         /** Patches are kept per game, like saved settings (1.3.0, Joshua): one folder per game under [root]. */
         fun forGame(root: File, game: String) = PatchStore(File(root, encode(game)))
 
+        /** Patches from 1.2.0 whose game is not known yet (never applied), by name. */
+        fun unsorted(root: File): List<String> = PatchStore(root).names()
+
         /**
          * 1.2.0 kept every patch in one list at the top of [root]. Moves each one to the game it was last used with,
-         * or that of a patch in the same group, else to [adopt] (the game being opened), keeping groups and order.
-         * Returns how many moved. Safe to call every time: it does nothing once the top level is empty.
+         * or that of a patch in the same group, keeping groups and order. With [adopt], patches with no known game go
+         * to that game too; without, they stay at the top level until the user says which game they are for.
+         * Returns how many moved. Safe to call every time.
          */
-        fun migrate(root: File, adopt: String): Int {
+        fun migrate(root: File, adopt: String?): Int {
             val old = PatchStore(root)
             val entries = old.list()
             val emptyGroups = old.savedGroups().filter { g -> entries.none { it.group.equals(g, true) } }
-            if (entries.isEmpty() && emptyGroups.isEmpty()) return 0
+            if (entries.isEmpty() && (emptyGroups.isEmpty() || adopt == null)) return 0
             val gameOfGroup = entries.filter { it.group != null && it.game != null }.associate { it.group!!.lowercase() to it.game!! }
             val moved = mutableMapOf<String, MutableList<String>>() // game -> names, in the old order
             for (e in entries) {
-                val game = e.game ?: e.group?.let { gameOfGroup[it.lowercase()] } ?: adopt
+                val game = e.game ?: e.group?.let { gameOfGroup[it.lowercase()] } ?: adopt ?: continue
                 val target = forGame(root, game)
                 val name = target.add(e.name, old.get(e.name), e.group)
                 e.game?.let { target.setGame(name, it) }
@@ -285,13 +289,13 @@ class PatchStore(private val root: File) {
                 old.delete(e.name)
             }
             moved.forEach { (game, names) -> forGame(root, game).let { t -> t.arrange(names + t.names().filter { it !in names }) } }
-            if (emptyGroups.isNotEmpty()) {
+            if (adopt != null) {
                 val t = forGame(root, adopt)
                 emptyGroups.forEach { t.createGroup(it) }
+                File(root, "groups.txt").delete()
             }
-            File(root, "groups.txt").delete()
-            File(root, "order.txt").delete()
-            return entries.size
+            if (old.list().isEmpty()) File(root, "order.txt").delete()
+            return moved.values.sumOf { it.size }
         }
 
         private fun encode(s: String) = URLEncoder.encode(s, "UTF-8").replace("*", "%2A").replace(".", "%2E")

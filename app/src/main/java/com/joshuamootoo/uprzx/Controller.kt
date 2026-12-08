@@ -98,6 +98,8 @@ data class UiState(
     /** Patches kept in the app, for every game (1.2.0), and their groups (1.3.0). */
     val patchList: List<PatchStore.Entry> = emptyList(),
     val patchGroups: List<String> = emptyList(),
+    /** Patches from 1.2.0 not linked to a game yet (1.3.0). */
+    val unsortedPatches: List<String> = emptyList(),
     /** A file ready for Android's share sheet; the screen opens it and calls shareOpened. */
     val share: Uri? = null,
     val options: List<OptionModel.Section> = emptyList(),
@@ -153,6 +155,8 @@ class Controller(private val app: Application) {
     private val patchRoot = File(app.filesDir, "patches")
     /** The open game's patches; before a game is open, an empty list (workDir is cleared at start). */
     private var patchStore = PatchStore(File(workDir, "no-game"))
+    /** The open game before patching, whose patch list is shown. */
+    private var currentGame: String? = null
     /** Game updates, one per game code, kept until unloaded (desktop remembers their paths instead). */
     private val updateDir = File(app.noBackupFilesDir, "updates")
     private val marker = File(app.noBackupFilesDir, "job.running")
@@ -593,8 +597,9 @@ class Controller(private val app: Application) {
             open(uri).use { input -> file.outputStream().use { Streams.copyHashing(input, it) } }
             // The game as it was before patching picks its patch list, as saved settings are per game.
             val base = identify(file)?.name ?: original.substringBeforeLast('.')
-            PatchStore.migrate(patchRoot, base)
+            PatchStore.migrate(patchRoot, null)
             patchStore = PatchStore.forGame(patchRoot, base)
+            currentGame = base
             var hack: HackUi? = null
             var readPatched: LoadedRom? = null
             if (patches.isNotEmpty()) {
@@ -659,7 +664,7 @@ class Controller(private val app: Application) {
             _state.update { it.copy(rom = RomUi(display, i.name, i.code, i.generation, i.supportLevel, i.valid, mascot, i.is3DS, i.gameUpdateVersion, patches,
                     hack = hack),
                 warnings = carry?.warnings ?: emptyList(), settingsName = if (carry != null) carry.settingsName else it.settingsName,
-                patchList = patchStore.list(), patchGroups = patchStore.groups()) }
+                patchList = patchStore.list(), patchGroups = patchStore.groups(), unsortedPatches = PatchStore.unsorted(patchRoot)) }
         } catch (t: Throwable) {
             closeLoaded()
             model = null
@@ -705,7 +710,7 @@ class Controller(private val app: Application) {
         romUri = uri
         patches.forEach { patchStore.setGame(it, name) }
         _state.update { it.copy(rom = RomUi(display, name, "", id?.generation ?: 0, "", false, null, ctr, null, patches, randomizable = false),
-            options = emptyList(), limit = null, warnings = emptyList(), saved = emptyList(), patchList = patchStore.list(), patchGroups = patchStore.groups()) }
+            options = emptyList(), limit = null, warnings = emptyList(), saved = emptyList(), patchList = patchStore.list(), patchGroups = patchStore.groups(), unsortedPatches = PatchStore.unsorted(patchRoot)) }
     }
 
     /** Applies [patches] in order to [file] (kept), each to the result of the one before. Returns the patched file. */
@@ -752,7 +757,14 @@ class Controller(private val app: Application) {
         }
     }
 
-    private fun refreshPatches() = _state.update { it.copy(patchList = patchStore.list(), patchGroups = patchStore.groups()) }
+    private fun refreshPatches() = _state.update { it.copy(patchList = patchStore.list(), patchGroups = patchStore.groups(),
+        unsortedPatches = PatchStore.unsorted(patchRoot)) }
+
+    /** 1.2.0 patches never used with a game: the user says they are for the open game (1.3.0). */
+    fun adoptOldPatches() = submit("Moving the patches", "The patches could not be moved.") {
+        PatchStore.migrate(patchRoot, currentGame ?: return@submit)
+        refreshPatches()
+    }
 
     /**
      * Copies patch files into the app, into [group] if given (1.3.0: several at once). Nothing is applied until chosen.

@@ -38,7 +38,7 @@ The signing key exists (Joshua, 2026-12-01). Joshua wants 1.0.0 as the main down
 
 ## 1.3.0 patch groups — status (2026-12-08)
 Joshua asked for patch groups (e.g. Renegade Platinum's patches, other Platinum hacks), picking and ordering patches before applying, and, for a transfer hack, only the options that carry over.
-- Patches are per game (Joshua, like saved settings): `PatchStore.forGame(root, game)`, game = the unpatched ROM identified by `RomCatalog`; `migrate` moves 1.2.0 top-level patches to their `.game`, a group-mate's, or the game being opened.
+- Patches are per game (Joshua, like saved settings): `PatchStore.forGame(root, game)`, game = the unpatched ROM identified by `RomCatalog`; `migrate` moves 1.2.0 top-level patches to their `.game` or a group-mate's; patches with no known game stay at the top level and the Patches page asks ("They are for <game>").
 - `PatchStore`: a `<name>.group` sidecar per patch, `groups.txt` for empty groups, `order.txt` for the order within groups (`reorder`, Joshua asked to sort patches); create/rename/delete group (patches kept), `setGroup`. `PatchStoreTest` covers it.
 - `PatchesScreen.kt`: "Patches to apply" list (tick boxes, Up/Down/Remove, Apply, Undo changes), folding group sections with a Group menu (add all, rename, delete), multi-file import into a chosen or new group, "Move to a group".
 - `HackTransplant.Profile.optionHeadings` + `OptionModel.snapshot(only)`: the options pages of a Renegade game show General, base stats, types, abilities, evolutions, starters, trades, move data, movesets and wild Pokemon only. `OptionModelTest.aHackShowsOnlyTheOptionsItsMethodCarriesOver` passed in the cloud. No file in `src/` changed.

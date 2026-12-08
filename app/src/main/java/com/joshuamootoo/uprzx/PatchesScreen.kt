@@ -158,6 +158,17 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                     }
                 }
             }
+            if (s.unsortedPatches.isNotEmpty()) item(key = "unsorted") {
+                Section("Patches from an older version") {
+                    Text("Patches now belong to a game, like saved settings. These were never used with a game, so the app " +
+                        "does not know which one they are for: " + s.unsortedPatches.joinToString(", ") + ".")
+                    Button({ c.adoptOldPatches() }, Modifier.fillMaxWidth(), enabled = idle) {
+                        Text("They are for " + GameNames.shown(rom.name).title)
+                    }
+                    Text("Otherwise open their game and choose this there. Until then they are not shown in any game.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
             item(key = "draftTitle") {
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Patches to apply", style = MaterialTheme.typography.titleMedium)
