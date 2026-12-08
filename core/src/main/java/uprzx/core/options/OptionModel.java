@@ -17,6 +17,7 @@ import uprzx.core.options.Widgets.*;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.MissingResourceException;
@@ -335,6 +336,14 @@ public final class OptionModel {
 
     /** Everything that exists for this game. Options desktop hides are not in it. */
     public List<Section> snapshot() {
+        return snapshot(null);
+    }
+
+    /**
+     * Like {@link #snapshot()}, but only the groups whose heading key (Bundle.properties, such as "GUI.pbsPanel.title")
+     * is in {@code only}, and no Misc. Tweaks unless "GUI.miscTweaksPanel.title" is. Null means everything (1.3.0, for hacks).
+     */
+    public List<Section> snapshot(Collection<String> only) {
         List<String> sectionKeys = new ArrayList<>();
         for (DesktopOptions.Item i : order) {
             if (!sectionKeys.contains(i.section)) {
@@ -351,6 +360,9 @@ public final class OptionModel {
             }
             List<Group> groups = new ArrayList<>();
             for (String h : headings) {
+                if (only != null && !only.contains(h)) {
+                    continue;
+                }
                 List<Option> options = new ArrayList<>();
                 DesktopOptions.Item owner = null;
                 for (DesktopOptions.Item i : order) {
@@ -374,7 +386,8 @@ public final class OptionModel {
             }
         }
         List<Option> tweaks = new ArrayList<>();
-        for (int i = 0; i < d.tweakCheckBoxes.size(); i++) {
+        int tweakCount = only == null || only.contains("GUI.miscTweaksPanel.title") ? d.tweakCheckBoxes.size() : 0;
+        for (int i = 0; i < tweakCount; i++) {
             JCheckBox box = d.tweakCheckBoxes.get(i);
             if (box.isVisible()) {
                 MiscTweak mt = MiscTweak.allTweaks.get(i);

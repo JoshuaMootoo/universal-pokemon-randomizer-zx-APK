@@ -68,6 +68,33 @@ class PatchStoreTest {
         assertFalse(PatchStore.validName("x".repeat(61)))
     }
 
+    @Test fun groupsHoldPatchesAndSurviveRenames() {
+        store.add("Renegade", patch("BPS1", "a"), "Renegade Platinum")
+        store.add("Fix", patch("BPS1", "b"))
+        assertEquals("Platinum hacks", store.createGroup("Platinum hacks"))
+        assertEquals("Platinum hacks", store.createGroup("platinum HACKS")) // the same group
+        assertEquals(listOf("Platinum hacks", "Renegade Platinum"), store.groups())
+        assertEquals("Renegade Platinum", store.list().first { it.name == "Renegade" }.group)
+        assertNull(store.list().first { it.name == "Fix" }.group)
+
+        store.setGroup("Fix", "Renegade Platinum")
+        assertEquals("R", store.rename("Fix", "R"))
+        assertEquals("Renegade Platinum", store.list().first { it.name == "R" }.group)
+
+        assertEquals("Renegade", store.renameGroup("Renegade Platinum", "Renegade"))
+        assertEquals(listOf("Renegade", "Renegade"), store.list().map { it.group })
+        assertThrows(IOException::class.java) { store.renameGroup("Renegade", "platinum hacks") }
+
+        store.deleteGroup("Renegade")
+        assertEquals(listOf("Platinum hacks"), store.groups()) // the empty group made by hand stays
+        assertTrue(store.list().all { it.group == null })
+        assertEquals(listOf("R", "Renegade"), store.names().sorted())
+
+        store.setGroup("R", "New")
+        store.delete("R")
+        assertFalse(root.list()!!.any { it.endsWith(".group") && it.startsWith("R.") })
+    }
+
     @Test fun patchedGameNames() {
         assertEquals("Platinum.nds", Names.patchedName("Platinum.nds", emptyList()))
         assertEquals("Platinum (Renegade + Fix).nds", Names.patchedName("Platinum.nds", listOf("Renegade", "Fix")))

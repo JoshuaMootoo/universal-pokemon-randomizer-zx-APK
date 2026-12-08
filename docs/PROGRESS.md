@@ -36,6 +36,13 @@ Joshua asked for a download and "what changed" page on GitHub. Ready: `CHANGELOG
 Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APKs and start on the emulator, each installed over the previous one; a file in the app's storage survives the update.
 The signing key exists (Joshua, 2026-12-01). Joshua wants 1.0.0 as the main download. Publishing waits for an OK in words.
 
+## 1.3.0 patch groups — status (2026-12-08)
+Joshua asked for patch groups (e.g. Renegade Platinum's patches, other Platinum hacks), picking and ordering patches before applying, and, for a transfer hack, only the options that carry over.
+- `PatchStore`: a `<name>.group` sidecar per patch, `groups.txt` for empty groups; create/rename/delete group (patches kept), `setGroup`. `PatchStoreTest` covers it.
+- `PatchesScreen.kt`: "Patches to apply" list (tick boxes, Up/Down/Remove, Apply, Undo changes), folding group sections with a Group menu (add all, rename, delete), multi-file import into a chosen or new group, "Move to a group".
+- `HackTransplant.Profile.optionHeadings` + `OptionModel.snapshot(only)`: the options pages of a Renegade game show General, base stats, types, abilities, evolutions, starters, trades, move data, movesets and wild Pokemon only. `OptionModelTest.aHackShowsOnlyTheOptionsItsMethodCarriesOver` passed in the cloud. No file in `src/` changed.
+- NOT VERIFIED yet: app build and the screen on the phone (cloud cannot build `:app`).
+
 ## 1.2.0 ROM patches — status (2026-12-08)
 Joshua's design choice: a patch library kept in the app (import, rename, delete, export, share), patches applied to the open game in order (stacking, for hacks with add-on patches), and "Save the patched game" without randomizing.
 - `:core` `uprzx.core.patch`: IPS (+ Lunar truncation), UPS, BPS, xdelta/VCDIFF incl. xdelta3's default LZMA secondary compression (one .xz stream per section kind, continued across windows; dependency `org.tukaani:xz`, 0BSD). DJW/FGK refused with a message. ROM and output are memory-mapped (2 GB limit). `RomPatcherTest`: 9 tests on made-up data from other people's encoders (`tools/patch-fixtures/make.py`), passed in the cloud. 128 MB xdelta: 0.3 s on the PC JVM.

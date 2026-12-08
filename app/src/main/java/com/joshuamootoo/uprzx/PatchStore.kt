@@ -15,17 +15,21 @@ import java.net.URLEncoder
 
 class PatchStore(private val root: File) {
 
-    /** [game]: the game it was last applied to, so the list can say what each patch is for. */
-    data class Entry(val name: String, val format: PatchFormat?, val size: Long, val game: String?)
+    /** [game]: the game it was last applied to, so the list can say what each patch is for. [group]: null = no group (1.3.0). */
+    data class Entry(val name: String, val format: PatchFormat?, val size: Long, val game: String?, val group: String? = null)
 
     private fun file(name: String) = File(root, encode(name) + EXT)
     private fun gameFile(name: String) = File(root, encode(name) + GAME_EXT)
+    private fun groupFile(name: String) = File(root, encode(name) + GROUP_EXT)
+    /** Groups the user made, one per line, so an empty group stays until it is deleted. */
+    private val groupsFile = File(root, "groups.txt")
 
     fun list(): List<Entry> = (root.listFiles() ?: emptyArray())
         .filter { it.isFile && it.name.endsWith(EXT) }
         .map { f ->
             val name = decode(f.name.removeSuffix(EXT))
-            Entry(name, formatOf(f), f.length(), gameFile(name).takeIf { it.isFile }?.readText()?.trim()?.ifEmpty { null })
+            Entry(name, formatOf(f), f.length(), gameFile(name).takeIf { it.isFile }?.readText()?.trim()?.ifEmpty { null },
+                groupFile(name).takeIf { it.isFile }?.readText()?.trim()?.ifEmpty { null })
         }
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { e: Entry -> e.name }.thenBy { it.name })
 
@@ -36,7 +40,10 @@ class PatchStore(private val root: File) {
     fun get(name: String): File = file(name).takeIf { it.isFile } ?: throw IOException("This patch is no longer in the app")
 
     /** Adds an imported patch; a different patch with the same name gets a number, the same file is not added twice. */
-    fun add(name: String, content: File): String {
+    fun add(name: String, content: File, group: String? = null): String =
+        addFile(name, content).also { if (group != null) setGroup(it, group) }
+
+    private fun addFile(name: String, content: File): String {
         if (formatOf(content) == null) throw IOException("not a patch")
         val base = name.trim().take(MAX_NAME).trim().takeIf(::validName) ?: "Imported patch"
         var candidate = base
@@ -72,8 +79,10 @@ class PatchStore(private val root: File) {
         if (there != null && there != from) throw IOException("There is already a patch called $there")
         if (clean != from) {
             move(get(from), file(clean))
-            gameFile(clean).delete()
-            gameFile(from).takeIf { it.isFile }?.let { move(it, gameFile(clean)) }
+            for (side in listOf(::gameFile, ::groupFile)) {
+                side(clean).delete()
+                side(from).takeIf { it.isFile }?.let { move(it, side(clean)) }
+            }
         }
         return clean
     }
@@ -81,6 +90,58 @@ class PatchStore(private val root: File) {
     fun delete(name: String) {
         if (!get(name).delete()) throw IOException("cannot delete")
         gameFile(name).delete()
+        groupFile(name).delete()
+    }
+
+    // --- Groups (1.3.0): a name for organising patches, such as one hack's patches. A patch is in one group or none. ---
+
+    /** Every group: the ones made by the user and the ones patches are in, alphabetical. */
+    fun groups(): List<String> = (savedGroups() + list().mapNotNull { it.group })
+        .distinctBy { it.lowercase() }.sortedWith(String.CASE_INSENSITIVE_ORDER)
+
+    private fun savedGroups(): List<String> =
+        if (groupsFile.isFile) groupsFile.readLines().map { it.trim() }.filter { it.isNotEmpty() } else emptyList()
+
+    private fun saveGroups(groups: List<String>) {
+        if (!root.isDirectory && !root.mkdirs()) throw IOException("cannot create the patches folder")
+        groupsFile.writeText(groups.distinctBy { it.lowercase() }.joinToString("") { "$it\n" })
+    }
+
+    private fun existingGroup(name: String): String? = groups().firstOrNull { it.equals(name.trim(), true) }
+
+    /** Returns the group's name as stored: an existing group with other capitals is reused. */
+    fun createGroup(name: String): String {
+        val clean = name.trim()
+        require(validName(clean)) { "bad name" }
+        existingGroup(clean)?.let { return it }
+        saveGroups(savedGroups() + clean)
+        return clean
+    }
+
+    fun renameGroup(from: String, to: String): String {
+        val clean = to.trim()
+        require(validName(clean)) { "bad name" }
+        val there = existingGroup(clean)
+        if (there != null && !there.equals(from, true)) throw IOException("There is already a group called $there")
+        list().filter { it.group == from }.forEach { groupFile(it.name).writeText(clean) }
+        saveGroups(savedGroups().map { if (it == from) clean else it }.let { if (clean in it) it else it + clean })
+        return clean
+    }
+
+    /** Removes the group; its patches stay, with no group. */
+    fun deleteGroup(name: String) {
+        list().filter { it.group == name }.forEach { groupFile(it.name).delete() }
+        saveGroups(savedGroups().filter { it != name })
+    }
+
+    /** Puts a patch in a group (created if needed), or in none. */
+    fun setGroup(patch: String, group: String?) {
+        get(patch)
+        if (group == null) {
+            groupFile(patch).delete()
+        } else {
+            groupFile(patch).writeText(createGroup(group))
+        }
     }
 
     /** Remembers the game the patch applied to. */
@@ -100,6 +161,7 @@ class PatchStore(private val root: File) {
         const val MAX_SIZE = 128L shl 20
         private const val EXT = ".patch"
         private const val GAME_EXT = ".game"
+        private const val GROUP_EXT = ".group"
 
         fun validName(name: String): Boolean {
             val t = name.trim()
