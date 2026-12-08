@@ -1,0 +1,153 @@
+/*
+ * ROM patching. Part of "UPR ZX for Android (unofficial)", GPLv3, built on "Universal Pokemon Randomizer ZX"
+ * by Dabomstew, Ajarmar and contributors.
+ */
+package uprzx.core.patch;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.ByteBuffer;
+import java.nio.MappedByteBuffer;
+import java.nio.channels.FileChannel;
+import java.util.zip.CRC32;
+
+/**
+ * Applies an IPS, UPS, BPS or xdelta (VCDIFF) patch to a ROM.
+ * The ROM and the patched ROM are memory-mapped files, so a 512 MB DS game does not need 512 MB of Java heap;
+ * only the patch itself is held in memory. The checks (patch checksum, which ROM it is for) all run before
+ * anything is written.
+ */
+public final class RomPatcher {
+
+    /** Larger files cannot be mapped as one buffer. Only 3DS games are this big. */
+    public static final long MAX_SIZE = Integer.MAX_VALUE;
+
+    private RomPatcher() {
+    }
+
+    /** The patch's format, or NOT_A_PATCH. */
+    public static PatchFormat format(byte[] patch) throws PatchException {
+        PatchFormat f = PatchFormat.detect(patch);
+        if (f == null) {
+            throw new PatchException(PatchException.Kind.NOT_A_PATCH,
+                    "This is not a patch file the app can use. It reads IPS, UPS, BPS and xdelta patches.");
+        }
+        return f;
+    }
+
+    /** Patches a ROM held in memory. For tests and small ROMs. */
+    public static byte[] apply(byte[] rom, byte[] patch) throws PatchException {
+        PatchFormat f = format(patch);
+        ByteBuffer src = ByteBuffer.wrap(rom);
+        long size = check(f, patch, src);
+        ByteBuffer dst = ByteBuffer.allocate((int) size);
+        applyChecked(f, patch, src, dst);
+        return dst.array();
+    }
+
+    /**
+     * Writes [rom] with [patch] applied to [out] (replaced if it exists). On failure [out] is deleted.
+     * Returns the patch's format.
+     */
+    public static PatchFormat apply(File rom, byte[] patch, File out) throws PatchException, IOException {
+        PatchFormat f = format(patch);
+        boolean ok = false;
+        try (RandomAccessFile in = new RandomAccessFile(rom, "r"); FileChannel ic = in.getChannel()) {
+            long size = ic.size();
+            if (size > MAX_SIZE) throw tooBig();
+            ByteBuffer src = size == 0 ? ByteBuffer.allocate(0) : ic.map(FileChannel.MapMode.READ_ONLY, 0, size);
+            long targetSize = check(f, patch, src);
+            try (RandomAccessFile o = new RandomAccessFile(out, "rw"); FileChannel oc = o.getChannel()) {
+                o.setLength(0); // the unwritten parts of the new size read as zero, as the formats expect
+                o.setLength(targetSize);
+                ByteBuffer dst = targetSize == 0 ? ByteBuffer.allocate(0) : oc.map(FileChannel.MapMode.READ_WRITE, 0, targetSize);
+                applyChecked(f, patch, src, dst);
+                if (dst instanceof MappedByteBuffer) ((MappedByteBuffer) dst).force();
+            }
+            ok = true;
+            return f;
+        } finally {
+            if (!ok) out.delete();
+        }
+    }
+
+    /** Checks the patch and that it fits the ROM; returns the patched ROM's size. Writes nothing. */
+    static long check(PatchFormat f, byte[] patch, ByteBuffer src) throws PatchException {
+        long size;
+        switch (f) {
+            case IPS: size = Ips.targetSize(patch, src.capacity()); break;
+            case UPS: size = Beat.checkUps(patch, src); break;
+            case BPS: size = Beat.checkBps(patch, src); break;
+            default: size = new Vcdiff(patch).targetSize(); break;
+        }
+        if (size > MAX_SIZE) throw tooBig();
+        return size;
+    }
+
+    /** [dst] is zero-filled and has the size check() returned. */
+    static void applyChecked(PatchFormat f, byte[] patch, ByteBuffer src, ByteBuffer dst) throws PatchException {
+        switch (f) {
+            case IPS: Ips.apply(patch, src, dst); break;
+            case UPS: Beat.applyUps(patch, src, dst); break;
+            case BPS: Beat.applyBps(patch, src, dst); break;
+            default: new Vcdiff(patch).apply(src, dst); break;
+        }
+    }
+
+    // --- shared helpers ---
+
+    static PatchException damaged() {
+        return new PatchException(PatchException.Kind.DAMAGED, "The patch file is damaged or incomplete. Download it again.");
+    }
+
+    static PatchException wrongRom(String detail) {
+        return new PatchException(PatchException.Kind.WRONG_ROM, "This patch is for a different ROM or a different version of this game"
+                + (detail == null ? "." : " (" + detail + ").") + " Most patches need a clean, unmodified dump; the patch's readme says which.");
+    }
+
+    static PatchException alreadyPatched() {
+        return new PatchException(PatchException.Kind.ALREADY_PATCHED, "This ROM already has this patch applied.");
+    }
+
+    static PatchException tooBig() {
+        return new PatchException(PatchException.Kind.TOO_BIG, "Patching files over 2 GB is not supported.");
+    }
+
+    static long crc32(ByteBuffer b) {
+        CRC32 c = new CRC32();
+        c.update(b.duplicate());
+        return c.getValue();
+    }
+
+    static long crc32(byte[] b, int off, int len) {
+        CRC32 c = new CRC32();
+        c.update(b, off, len);
+        return c.getValue();
+    }
+
+    static long le32(byte[] b, int at) {
+        return (b[at] & 0xFFL) | (b[at + 1] & 0xFFL) << 8 | (b[at + 2] & 0xFFL) << 16 | (b[at + 3] & 0xFFL) << 24;
+    }
+
+    static String hex(long crc) {
+        return String.format("%08X", crc);
+    }
+
+    /** Bulk copy between absolute positions; the ranges must not overlap within one buffer. */
+    static void copy(ByteBuffer src, int srcPos, ByteBuffer dst, int dstPos, int len) {
+        if (len == 0) return;
+        ByteBuffer s = src.duplicate();
+        s.limit(srcPos + len);
+        s.position(srcPos);
+        ByteBuffer d = dst.duplicate();
+        d.position(dstPos);
+        d.put(s);
+    }
+
+    static void copy(byte[] src, int srcPos, ByteBuffer dst, int dstPos, int len) {
+        ByteBuffer d = dst.duplicate();
+        d.position(dstPos);
+        d.put(src, srcPos, len);
+    }
+}

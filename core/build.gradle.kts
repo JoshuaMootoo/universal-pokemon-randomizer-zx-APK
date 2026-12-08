@@ -35,6 +35,7 @@ tasks.named<JavaCompile>("compileTestJava") {
 }
 
 dependencies {
+    implementation(libs.xz) // xdelta patches with LZMA secondary compression (0BSD licence)
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
