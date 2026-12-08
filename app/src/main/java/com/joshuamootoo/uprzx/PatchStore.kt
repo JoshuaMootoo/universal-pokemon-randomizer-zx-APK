@@ -289,6 +289,10 @@ class PatchStore(private val root: File) {
                 old.delete(e.name)
             }
             moved.forEach { (game, names) -> forGame(root, game).let { t -> t.arrange(names + t.names().filter { it !in names }) } }
+            // Groups that went with their patches are not left behind as empty ones.
+            val left = old.list()
+            val gone = entries.filter { e -> left.none { it.name == e.name } }.mapNotNull { it.group?.lowercase() }.toSet()
+            old.saveGroups(old.savedGroups().filter { g -> g.lowercase() !in gone || left.any { it.group.equals(g, true) } })
             if (adopt != null) {
                 val t = forGame(root, adopt)
                 emptyGroups.forEach { t.createGroup(it) }
