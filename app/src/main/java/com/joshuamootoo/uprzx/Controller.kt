@@ -149,7 +149,10 @@ class Controller(private val app: Application) {
     private val outDir = File(workDir, "out")
     private val settingsFile = File(workDir, "settings.rnqs")
     private val store = SettingsStore(File(app.filesDir, "settings"))
-    private val patchStore = PatchStore(File(app.filesDir, "patches"))
+    /** Patches, one folder per game like saved settings (1.3.0, Joshua). */
+    private val patchRoot = File(app.filesDir, "patches")
+    /** The open game's patches; before a game is open, an empty list (workDir is cleared at start). */
+    private var patchStore = PatchStore(File(workDir, "no-game"))
     /** Game updates, one per game code, kept until unloaded (desktop remembers their paths instead). */
     private val updateDir = File(app.noBackupFilesDir, "updates")
     private val marker = File(app.noBackupFilesDir, "job.running")
@@ -185,8 +188,7 @@ class Controller(private val app: Application) {
                 outDir.mkdirs()
                 val notice = recoverInterruptedJob()
                 val folder = restoreFolder()
-                _state.update { it.copy(engineReady = true, stage = null, folderName = folder, notice = notice, romsFolderName = restoreRomsFolder(),
-                    patchList = patchStore.list(), patchGroups = patchStore.groups()) }
+                _state.update { it.copy(engineReady = true, stage = null, folderName = folder, notice = notice, romsFolderName = restoreRomsFolder()) }
                 scanLibrary()
             } catch (t: Throwable) {
                 _state.update { it.copy(stage = null, error = error("The randomizer could not start.", t)) }
@@ -589,6 +591,10 @@ class Controller(private val app: Application) {
         var file = File(romDir, Names.sanitise(original))
         try {
             open(uri).use { input -> file.outputStream().use { Streams.copyHashing(input, it) } }
+            // The game as it was before patching picks its patch list, as saved settings are per game.
+            val base = identify(file)?.name ?: original.substringBeforeLast('.')
+            PatchStore.migrate(patchRoot, base)
+            patchStore = PatchStore.forGame(patchRoot, base)
             var hack: HackUi? = null
             var readPatched: LoadedRom? = null
             if (patches.isNotEmpty()) {
@@ -679,17 +685,20 @@ class Controller(private val app: Application) {
      * The patch applied but the engine cannot read the result (Renegade Platinum changes data the randomizer reads).
      * Keep it open anyway, so it can still be saved patched; it cannot be randomized.
      */
-    private fun keepUnreadable(file: File, uri: Uri, display: String, original: String, patches: List<String>, ctr: Boolean) {
-        val id = try {
-            java.io.RandomAccessFile(file, "r").use { f ->
-                RomCatalog.identify(f.length()) { offset, n ->
-                    val len = minOf(n.toLong(), (f.length() - offset).coerceAtLeast(0)).toInt()
-                    ByteArray(len).also { f.seek(offset); f.readFully(it) }
-                }
+    /** The game in a ROM file, by its first bytes, as the games list names it; null if not recognised. */
+    private fun identify(file: File) = try {
+        java.io.RandomAccessFile(file, "r").use { f ->
+            RomCatalog.identify(f.length()) { offset, n ->
+                val len = minOf(n.toLong(), (f.length() - offset).coerceAtLeast(0)).toInt()
+                ByteArray(len).also { f.seek(offset); f.readFully(it) }
             }
-        } catch (_: Exception) {
-            null
         }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun keepUnreadable(file: File, uri: Uri, display: String, original: String, patches: List<String>, ctr: Boolean) {
+        val id = identify(file)
         val name = id?.name ?: original.substringBeforeLast('.')
         model = null
         romFile = file

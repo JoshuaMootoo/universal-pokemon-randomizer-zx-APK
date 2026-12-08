@@ -116,6 +116,30 @@ class PatchStoreTest {
         assertEquals(listOf("E", "D", "Other", "B"), store.names()) // Other keeps its place
     }
 
+    @Test fun oldSharedPatchesMoveToTheirGame() {
+        // 1.2.0 layout: everything at the top level.
+        store.add("Renegade", patch("BPS1", "a"), "Renegade Platinum")
+        store.add("Speed", patch("BPS1", "b"), "Renegade Platinum")
+        store.add("Fix", patch("BPS1", "c"))
+        store.add("Loose", patch("BPS1", "d"))
+        store.createGroup("Empty")
+        store.setGame("Renegade", "Pokemon Platinum (U)")
+        store.setGame("Fix", "Pokemon Emerald (U)")
+        store.arrange(listOf("Speed", "Renegade", "Fix", "Loose"))
+
+        assertEquals(4, PatchStore.migrate(root, "Pokemon Red (U)"))
+        assertEquals(emptyList<String>(), store.names())
+        val plat = PatchStore.forGame(root, "Pokemon Platinum (U)")
+        assertEquals(listOf("Speed", "Renegade"), plat.names()) // with its group-mate, order kept
+        assertEquals(listOf("Renegade Platinum"), plat.groups())
+        assertEquals(listOf("Fix"), PatchStore.forGame(root, "Pokemon Emerald (U)").names())
+        val red = PatchStore.forGame(root, "Pokemon Red (U)")
+        assertEquals(listOf("Loose"), red.names()) // used with no game: goes to the one being opened
+        assertEquals(listOf("Empty"), red.groups())
+        assertEquals(0, PatchStore.migrate(root, "Pokemon Red (U)"))
+        assertEquals(listOf("Speed", "Renegade"), plat.names())
+    }
+
     @Test fun patchedGameNames() {
         assertEquals("Platinum.nds", Names.patchedName("Platinum.nds", emptyList()))
         assertEquals("Platinum (Renegade + Fix).nds", Names.patchedName("Platinum.nds", listOf("Renegade", "Fix")))

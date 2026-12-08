@@ -184,7 +184,7 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                 }
             }
             item(key = "library") {
-                Section("Patches in the app") {
+                Section("Patches for " + GameNames.shown(rom.name).title) {
                     Button({ import.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Import patch files") }
                     OutlinedButton({ naming = "" }, Modifier.fillMaxWidth(), enabled = idle) { Text("New group") }
                     Text("IPS, UPS, BPS and xdelta patches. You can pick several files at once. Most need a clean, unmodified ROM: " +
@@ -192,7 +192,8 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                     Text("Hold a patch and drag it to sort a group, for example in the order the hack's readme applies them. " +
                         "Ticked patches go into Patches to apply in that order.", style = MaterialTheme.typography.bodySmall)
                     if (s.patchList.isEmpty()) Text("No patches yet.")
-                    Text("Patches are kept in the app and are deleted if you uninstall it.", style = MaterialTheme.typography.bodySmall)
+                    Text("Each game has its own patches and groups, like saved settings. They are kept in the app and are deleted " +
+                        "if you uninstall it.", style = MaterialTheme.typography.bodySmall)
                 }
             }
             val row: @Composable (PatchStore.Entry) -> Unit = { p ->
@@ -343,8 +344,7 @@ private fun PatchRow(p: PatchStore.Entry, ticked: Boolean, applied: Boolean, idl
             Checkbox(ticked, tick)
             Column(Modifier.weight(1f).padding(vertical = 8.dp, horizontal = 4.dp)) {
                 Text(p.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(if (applied) "Applied" else null, p.format?.label ?: "Unknown", sizeText(p.size),
-                    p.game?.let { "last used with " + GameNames.shown(it).title }).joinToString(" · "),
+                Text(listOfNotNull(if (applied) "Applied" else null, p.format?.label ?: "Unknown", sizeText(p.size)).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             TextButton(more, enabled = idle, modifier = Modifier.semantics { contentDescription = "More for ${p.name}" }) {

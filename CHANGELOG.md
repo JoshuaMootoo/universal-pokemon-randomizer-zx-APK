@@ -6,6 +6,7 @@ All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its ow
 
 ## 1.3.0 (not released yet)
 
+- CHANGE: Each game has its own patches and groups, like saved settings: a patch imported on Platinum only shows on Platinum. Patches from 1.2.0 move to the game they were last used with (or the game opened next, if never used).
 - NEW: Patch groups. Sort the patches in the app into groups, such as one for Renegade Platinum's patches and one for other Platinum hacks. Groups open and close like the option categories, one at a time, and can be renamed or deleted (deleting a group keeps its patches).
 - NEW: Import several patch files at once, straight into a group.
 - NEW: Hold a patch and drag it (or drag its ≡ handle) to sort a group, for example in the order the hack's readme applies them. The order is kept.
