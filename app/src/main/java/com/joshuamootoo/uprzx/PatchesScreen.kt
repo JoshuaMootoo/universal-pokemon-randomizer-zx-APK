@@ -126,7 +126,7 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
         val at = sections.indexOfFirst { (it.first ?: SEP) == openGroup }
         if (opened && at >= 0) {
             withFrameNanos { }
-            listState.animateScrollToItem(4 + draft.size + at)
+            listState.animateScrollToItem(4 + draft.size + at + if (s.unsortedPatches.isEmpty()) 0 else 1)
         }
     }
 
