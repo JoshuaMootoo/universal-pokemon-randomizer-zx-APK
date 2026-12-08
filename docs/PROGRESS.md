@@ -42,7 +42,7 @@ Joshua asked for patch groups (e.g. Renegade Platinum's patches, other Platinum 
 - `PatchStore`: a `<name>.group` sidecar per patch, `groups.txt` for empty groups, `order.txt` for the order within groups (`reorder`, Joshua asked to sort patches); create/rename/delete group (patches kept), `setGroup`. `PatchStoreTest` covers it.
 - `PatchesScreen.kt`: "Patches to apply" list (tick boxes, Up/Down/Remove, Apply, Undo changes), folding group sections with a Group menu (add all, rename, delete), multi-file import into a chosen or new group, "Move to a group".
 - `HackTransplant.Profile.optionHeadings` + `OptionModel.snapshot(only)`: the options pages of a Renegade game show General, base stats, types, abilities, evolutions, starters, trades, move data, movesets and wild Pokemon only. `OptionModelTest.aHackShowsOnlyTheOptionsItsMethodCarriesOver` passed in the cloud. No file in `src/` changed.
-- NOT VERIFIED yet: app build and the screen on the phone (cloud cannot build `:app`).
+- Tested on the phone (test build from 328976d): groups, drag to reorder (handle and hold), ordered Patches to apply, per-game patches, older-patches card; 46/46 app unit tests.
 
 ## 1.2.0 ROM patches — status (2026-12-08)
 Joshua's design choice: a patch library kept in the app (import, rename, delete, export, share), patches applied to the open game in order (stacking, for hacks with add-on patches), and "Save the patched game" without randomizing.

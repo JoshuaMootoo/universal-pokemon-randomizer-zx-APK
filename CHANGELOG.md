@@ -4,7 +4,7 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
-## 1.3.0 (not released yet)
+## 1.3.0 (2026-12-08)
 
 - CHANGE: Each game has its own patches and groups, like saved settings: a patch imported on Platinum only shows on Platinum. Patches from 1.2.0 move to the game they were last used with. Ones never used ask, on the Patches page, which game they are for.
 - NEW: Patch groups. Sort the patches in the app into groups, such as one for Renegade Platinum's patches and one for other Platinum hacks. Groups open and close like the option categories, one at a time, and can be renamed or deleted (deleting a group keeps its patches).
