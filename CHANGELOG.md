@@ -6,10 +6,10 @@ All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its ow
 
 ## 1.3.0 (not released yet)
 
-- NEW: Patch groups. Sort the patches in the app into groups, such as one for Renegade Platinum's patches and one for other Platinum hacks. Groups fold away, and can be renamed or deleted (deleting a group keeps its patches).
+- NEW: Patch groups. Sort the patches in the app into groups, such as one for Renegade Platinum's patches and one for other Platinum hacks. Groups open and close like the option categories, one at a time, and can be renamed or deleted (deleting a group keeps its patches).
 - NEW: Import several patch files at once, straight into a group.
-- NEW: Sort the patches in a group by dragging ≡, or with ▲ and ▼, for example in the order the hack's readme applies them. The order is kept.
-- NEW: "Patches to apply": tick the patches you want and they go in, in their group's order. Change the order by dragging ≡ or with Up and Down, then tap Apply. A group's menu can add all of its patches at once.
+- NEW: Hold a patch and drag it (or drag its ≡ handle) to sort a group, for example in the order the hack's readme applies them. The order is kept.
+- NEW: "Patches to apply": tick the patches you want and they go in, in their group's order. Drag them to change the order, then tap Apply. "Tick all" adds a whole group.
 - CHANGE: For a hack randomized with its guide's method (Renegade Platinum), the options pages only show the options that are copied into the patched game.
 
 ## 1.2.0 (2026-12-08)

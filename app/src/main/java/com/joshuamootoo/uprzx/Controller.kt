@@ -800,12 +800,6 @@ class Controller(private val app: Application) {
         refreshPatches()
     }
 
-    /** Up (-1) or down (+1) within the patch's group (1.3.0). */
-    fun reorderPatch(name: String, by: Int) = submit("Moving", "The patch could not be moved.") {
-        patchStore.reorder(name, by)
-        refreshPatches()
-    }
-
     /** The order after a drag (1.3.0). */
     fun arrangePatches(names: List<String>) = submit("Moving", "The patch could not be moved.") {
         patchStore.arrange(names)
