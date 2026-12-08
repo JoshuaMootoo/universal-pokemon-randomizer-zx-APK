@@ -4,7 +4,7 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
-## 1.2.0 (not released yet)
+## 1.2.0 (2026-12-08)
 
 - NEW: ROM patches. Import IPS, UPS, BPS and xdelta patches into the app once, then pick one on a game's screen under Patches: the game is patched in the app, then randomized as usual. Your ROM file is not changed.
 - NEW: Patches can be stacked in order, for hacks with add-on patches.
