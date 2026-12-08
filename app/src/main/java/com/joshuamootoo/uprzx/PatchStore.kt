@@ -23,6 +23,16 @@ class PatchStore(private val root: File) {
     private fun groupFile(name: String) = File(root, encode(name) + GROUP_EXT)
     /** Groups the user made, one per line, so an empty group stays until it is deleted. */
     private val groupsFile = File(root, "groups.txt")
+    /** The order the user put patches in, one name per line (1.3.0). Patches not in it come after, alphabetical. */
+    private val orderFile = File(root, "order.txt")
+
+    private fun savedOrder(): List<String> =
+        if (orderFile.isFile) orderFile.readLines().filter { it.isNotEmpty() } else emptyList()
+
+    private fun saveOrder(names: List<String>) {
+        if (!root.isDirectory && !root.mkdirs()) throw IOException("cannot create the patches folder")
+        orderFile.writeText(names.joinToString("") { "$it\n" })
+    }
 
     fun list(): List<Entry> = (root.listFiles() ?: emptyArray())
         .filter { it.isFile && it.name.endsWith(EXT) }
@@ -31,7 +41,27 @@ class PatchStore(private val root: File) {
             Entry(name, formatOf(f), f.length(), gameFile(name).takeIf { it.isFile }?.readText()?.trim()?.ifEmpty { null },
                 groupFile(name).takeIf { it.isFile }?.readText()?.trim()?.ifEmpty { null })
         }
-        .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { e: Entry -> e.name }.thenBy { it.name })
+        .let { all ->
+            val order = savedOrder().withIndex().associate { (i, n) -> n to i }
+            all.sortedWith(compareBy<Entry> { order[it.name] ?: Int.MAX_VALUE }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }.thenBy { it.name })
+        }
+
+    /**
+     * Moves a patch up ([by] = -1) or down (+1) among the patches of its own group (or of no group), so a group can
+     * hold a hack's patches in the order they are applied (1.3.0). Does nothing at either end.
+     */
+    fun reorder(name: String, by: Int) {
+        val all = list()
+        val group = all.firstOrNull { it.name == name }?.group?.lowercase() ?: if (all.any { it.name == name }) null
+            else throw IOException("This patch is no longer in the app")
+        val mates = all.filter { it.group?.lowercase() == group }.map { it.name }
+        val i = mates.indexOf(name)
+        val j = i + by
+        if (j !in mates.indices) return
+        val other = mates[j]
+        saveOrder(all.map { when (it.name) { name -> other; other -> name; else -> it.name } })
+    }
 
     fun names(): List<String> = list().map { it.name }
 
@@ -83,6 +113,7 @@ class PatchStore(private val root: File) {
                 side(clean).delete()
                 side(from).takeIf { it.isFile }?.let { move(it, side(clean)) }
             }
+            if (orderFile.isFile) saveOrder(savedOrder().map { if (it == from) clean else it })
         }
         return clean
     }
@@ -91,6 +122,7 @@ class PatchStore(private val root: File) {
         if (!get(name).delete()) throw IOException("cannot delete")
         gameFile(name).delete()
         groupFile(name).delete()
+        if (orderFile.isFile) saveOrder(savedOrder() - name)
     }
 
     // --- Groups (1.3.0): a name for organising patches, such as one hack's patches. A patch is in one group or none. ---

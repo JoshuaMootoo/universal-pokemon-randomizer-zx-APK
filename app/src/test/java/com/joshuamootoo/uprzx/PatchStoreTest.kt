@@ -95,6 +95,25 @@ class PatchStoreTest {
         assertFalse(root.list()!!.any { it.endsWith(".group") && it.startsWith("R.") })
     }
 
+    @Test fun patchesKeepTheOrderGivenWithinTheirGroup() {
+        store.add("A", patch("BPS1", "a"), "Hack")
+        store.add("B", patch("BPS1", "b"), "Hack")
+        store.add("C", patch("BPS1", "c"), "Hack")
+        store.add("Other", patch("BPS1", "o"))
+        assertEquals(listOf("A", "B", "C", "Other"), store.names())
+        store.reorder("C", -1)
+        store.reorder("C", -1)
+        store.reorder("C", -1) // already first: nothing
+        store.reorder("Other", -1) // alone in "no group": nothing
+        assertEquals(listOf("C", "A", "B"), store.list().filter { it.group == "Hack" }.map { it.name })
+        assertEquals("D", store.rename("A", "D"))
+        assertEquals(listOf("C", "D", "B"), store.list().filter { it.group == "Hack" }.map { it.name })
+        store.delete("C")
+        store.add("E", patch("BPS1", "e"), "Hack") // new ones go last
+        assertEquals(listOf("D", "B", "E"), store.list().filter { it.group == "Hack" }.map { it.name })
+        assertThrows(IOException::class.java) { store.reorder("gone", 1) }
+    }
+
     @Test fun patchedGameNames() {
         assertEquals("Platinum.nds", Names.patchedName("Platinum.nds", emptyList()))
         assertEquals("Platinum (Renegade + Fix).nds", Names.patchedName("Platinum.nds", listOf("Renegade", "Fix")))

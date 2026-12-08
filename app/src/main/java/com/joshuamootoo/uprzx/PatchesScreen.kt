@@ -11,7 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +39,17 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
     val known = s.patchList.map { it.name }.toSet()
     val draft = draftText.split(SEP).filter { it.isNotEmpty() && it in known }
     fun setDraft(list: List<String>) { draftText = list.joinToString(SEP) }
+    /**
+     * Ticking a patch adds it to the list in its group's order: just before the first listed patch of the same group
+     * that comes after it there, otherwise at the end (1.3.0, Joshua: groups hold a hack's patches in order).
+     */
+    fun tick(p: PatchStore.Entry, on: Boolean) {
+        if (!on) return setDraft(draft - p.name)
+        val mates = s.patchList.filter { it.group == p.group }.map { it.name }
+        val after = mates.drop(mates.indexOf(p.name) + 1).toSet()
+        val at = draft.indexOfFirst { it in after }
+        setDraft(if (at < 0) draft + p.name else draft.toMutableList().also { it.add(at, p.name) })
+    }
     fun move(i: Int, by: Int) = setDraft(draft.toMutableList().also { val p = it.removeAt(i); it.add(i + by, p) })
 
     var managing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -114,15 +125,19 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                     OutlinedButton({ naming = "" }, Modifier.fillMaxWidth(), enabled = idle) { Text("New group") }
                     Text("IPS, UPS, BPS and xdelta patches. You can pick several files at once. Most need a clean, unmodified ROM: " +
                         "the hack's readme says which version.", style = MaterialTheme.typography.bodySmall)
+                    Text("▲ and ▼ sort the patches in a group, for example in the order the hack's readme applies them. " +
+                        "Ticked patches go into Patches to apply in that order.", style = MaterialTheme.typography.bodySmall)
                     if (s.patchList.isEmpty()) Text("No patches yet.")
                     Text("Patches are kept in the app and are deleted if you uninstall it.", style = MaterialTheme.typography.bodySmall)
                 }
             }
-            val row: @Composable (PatchStore.Entry) -> Unit = { p ->
-                PatchRow(p, p.name in draft, p.name in applied, idle, { on -> setDraft(if (on) draft + p.name else draft - p.name) }) { managing = p.name }
+            val row: @Composable (PatchStore.Entry, Int, Int) -> Unit = { p, i, n ->
+                PatchRow(p, p.name in draft, p.name in applied, idle, { on -> tick(p, on) },
+                    up = if (i > 0) { { c.reorderPatch(p.name, -1) } } else null,
+                    down = if (i < n - 1) { { c.reorderPatch(p.name, 1) } } else null) { managing = p.name }
             }
             // With no groups at all, the patches are listed on their own.
-            if (s.patchGroups.isEmpty()) items(s.patchList, key = { "patch:" + it.name }) { row(it) }
+            if (s.patchGroups.isEmpty()) itemsIndexed(s.patchList, key = { _, p -> "patch:" + p.name }) { i, p -> row(p, i, s.patchList.size) }
             val sections = s.patchGroups.map { g -> g to s.patchList.filter { it.group == g } } +
                 listOf<Pair<String?, List<PatchStore.Entry>>>(null to s.patchList.filter { it.group == null || it.group !in s.patchGroups })
             if (s.patchGroups.isNotEmpty()) sections.forEach { (group, entries) ->
@@ -143,7 +158,7 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                     if (entries.isEmpty()) item(key = "empty:$key") {
                         Text("Empty. Import patches into it, or use a patch's More, then Move to a group.", style = MaterialTheme.typography.bodySmall)
                     }
-                    items(entries, key = { "patch:" + it.name }) { row(it) }
+                    itemsIndexed(entries, key = { _, p -> "patch:" + p.name }) { i, p -> row(p, i, entries.size) }
                 }
             }
         }
@@ -195,7 +210,7 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
             confirmButton = { TextButton({ groupMenu = null }) { Text("Cancel") } },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PickButton("Add all to Patches to apply", {
+                    PickButton("Add all to Patches to apply, in order", {
                         groupMenu = null; setDraft(draft + s.patchList.filter { it.group == g && it.name !in draft }.map { it.name })
                     }, Modifier.fillMaxWidth())
                     PickButton("Rename", { groupMenu = null; renamingGroup = g }, Modifier.fillMaxWidth())
@@ -237,15 +252,20 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
     }
 }
 
-/** One patch: the tick puts it in (or takes it out of) the list to apply. */
+/** One patch: the tick puts it in (or takes it out of) the list to apply; the arrows move it within its group. */
 @Composable
-private fun PatchRow(p: PatchStore.Entry, ticked: Boolean, applied: Boolean, idle: Boolean, tick: (Boolean) -> Unit, more: () -> Unit) {
+private fun PatchRow(p: PatchStore.Entry, ticked: Boolean, applied: Boolean, idle: Boolean, tick: (Boolean) -> Unit,
+                     up: (() -> Unit)?, down: (() -> Unit)?, more: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Checkbox(ticked, tick)
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(p.name, style = MaterialTheme.typography.bodyLarge)
             Text(listOfNotNull(if (applied) "Applied" else null, p.format?.label ?: "Unknown", sizeText(p.size),
                 p.game?.let { "last used with " + GameNames.shown(it).title }).joinToString(", "), style = MaterialTheme.typography.bodySmall)
+        }
+        Column {
+            TextButton({ up?.invoke() }, enabled = idle && up != null, contentPadding = PaddingValues(0.dp)) { Text("▲") }
+            TextButton({ down?.invoke() }, enabled = idle && down != null, contentPadding = PaddingValues(0.dp)) { Text("▼") }
         }
         OutlinedButton(more, enabled = idle) { Text("More") }
     }
