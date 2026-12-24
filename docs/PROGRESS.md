@@ -36,6 +36,13 @@ Joshua asked for a download and "what changed" page on GitHub. Ready: `CHANGELOG
 Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APKs and start on the emulator, each installed over the previous one; a file in the app's storage survives the update.
 The signing key exists (Joshua, 2026-12-01). Joshua wants 1.0.0 as the main download. Publishing waits for an OK in words.
 
+## 1.4.0 menu styles — status (2026-12-24)
+Joshua asked for an app that looks like the Pokemon games' own menus, and chose "match the game" from mockups: all three styles, switching with the open game, or one fixed in App settings.
+- `MenuStyle.kt`: the three styles (Game Boy = gen 1-2, Game Boy Advance = gen 3, DS and 3DS = gen 4-7 and no game open) and every colour, computed from the existing themes. `MenuStyleTest` checks all text in 3 styles x 29 themes x light/dark. This replaces the old `Palette` class; `Shades` keeps the colour arithmetic.
+- `MenuKit.kt`: draws bars, frames, buttons, ticks and tabs. Its `Button`, `Checkbox`, `AlertDialog` and so on have the names of the Material ones, so the screens use them without changes.
+- Everything is drawn for this app. Fonts are free (OFL, Latin letters only, renamed), in `res/font`, credited in `third-party.txt`.
+- No file in `src/` changed.
+
 ## 1.3.0 patch groups — status (2026-12-08)
 Joshua asked for patch groups (e.g. Renegade Platinum's patches, other Platinum hacks), picking and ordering patches before applying, and, for a transfer hack, only the options that carry over.
 - Patches are per game (Joshua, like saved settings): `PatchStore.forGame(root, game)`, game = the unpatched ROM identified by `RomCatalog`; `migrate` moves 1.2.0 top-level patches to their `.game` or a group-mate's; patches with no known game stay at the top level and the Patches page asks ("They are for <game>").

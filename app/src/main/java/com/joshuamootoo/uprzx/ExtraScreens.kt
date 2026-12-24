@@ -49,10 +49,7 @@ fun parentOf(page: String) = when (page) {
 /** The page's title, and Back where the main screen has the cog (Joshua's request), the same on every page. */
 @Composable
 internal fun PageTitle(title: String, back: () -> Unit) =
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        OutlinedButton(back) { Text("Back") }
-    }
+    HeaderBar(title) { OutlinedButton(back) { Text("Back") } }
 
 @Composable
 internal fun Switchable(label: String, on: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit) =
@@ -192,8 +189,8 @@ internal fun LicencePage(page: String, modifier: Modifier, back: () -> Unit) = C
 /** First start: the one thing the app needs before it can save anything (Joshua's request). Changed later in App settings. */
 @Composable
 internal fun WelcomePage(s: UiState, idle: Boolean, modifier: Modifier, choose: () -> Unit, chooseRoms: () -> Unit, done: () -> Unit) = Column(modifier) {
+    HeaderBar("Welcome to UPR ZX for Android (unofficial)") {}
     ScrollPage {
-        Text("Welcome to UPR ZX for Android (unofficial)", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
         Section("Where should your randomized games go?") {
             Text("Choose a folder, or make a new one. The app saves every game and log there.")
             Text("The app can read and change everything in the folder you choose, so use one that is just for this. You can change it " +
@@ -227,7 +224,7 @@ internal fun GamesList(s: UiState, c: Controller, idle: Boolean) = Section("Your
 /** Above the games list, outside its scrolling, so it stays at the top (Joshua): a game from elsewhere, and Refresh. */
 @Composable
 internal fun GamesBar(s: UiState, c: Controller, idle: Boolean, pickFile: () -> Unit) =
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Button(pickFile, Modifier.weight(1f), enabled = idle) { Text("Open a file from somewhere else") }
         OutlinedButton({ c.scanLibrary() }, enabled = !s.libraryScanning) { Text(if (s.libraryScanning) "Looking..." else "Refresh") }
     }
@@ -238,13 +235,14 @@ private fun GameRow(g: LibraryGame, c: Controller, idle: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         val shown = g.game?.let { GameNames.shown(it.name) }
         PickButton(shown?.title ?: g.fileName, { c.openFromLibrary(g, null) }, Modifier.weight(1f), idle,
-            heading = if (shown == null) "Not recognised: ${g.fileName}" else listOf(shown.details, g.folder).filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { null })
+            heading = if (shown == null) "Not recognised: ${g.fileName}" else listOf(shown.details, g.folder).filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { null },
+            icon = g.game?.let { { Cartridge(it.name, it.generation) } })
         Box {
             val n = g.saved.size
             // The number of saved settings; greyed out at 0 (Joshua).
             OutlinedButton({ menu = true }, Modifier.padding(start = 8.dp).semantics {
                 contentDescription = if (n == 0) "No saved settings" else "$n saved settings, choose one"
-            }, enabled = idle && n > 0) { Text("$n ▼") }
+            }, enabled = idle && n > 0) { Text("$n"); Arrow("▼") }
             DropdownMenu(menu, { menu = false }) {
                 g.saved.forEach { name -> DropdownMenuItem({ Text(name) }, { menu = false; c.openFromLibrary(g, name) }) }
             }
