@@ -24,6 +24,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -549,7 +550,7 @@ private fun markColors(enabled: Boolean): Pair<Color, Color> {
 internal fun Checkbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val (line, mark) = markColors(enabled)
     val radius = when (LocalMenu.current.style) { MenuStyle.GAME_BOY -> 0.dp; MenuStyle.ADVANCE -> 4.dp; MenuStyle.TOUCH -> 7.dp }
-    Box(if (onCheckedChange == null) modifier else modifier.size(48.dp).toggleable(checked, enabled, Role.Checkbox, onCheckedChange), Alignment.Center) {
+    Box(if (onCheckedChange == null) modifier else modifier.size(48.dp).toggleable(checked, enabled, Role.Checkbox, onValueChange = onCheckedChange), Alignment.Center) {
         Canvas(Modifier.size(24.dp)) {
             val u = 1.dp.toPx()
             drawRoundRect(line, Offset(1.5f * u, 1.5f * u), Size(21 * u, 21 * u), CornerRadius(radius.toPx()), style = Stroke(3 * u))
@@ -562,7 +563,7 @@ internal fun Checkbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, m
 internal fun RadioButton(selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val (line, mark) = markColors(enabled)
     val gameBoy = LocalMenu.current.style == MenuStyle.GAME_BOY
-    Box(if (onClick == null) modifier else modifier.size(48.dp).selectable(selected, enabled, Role.RadioButton, onClick), Alignment.Center) {
+    Box(if (onClick == null) modifier else modifier.size(48.dp).selectable(selected, enabled, Role.RadioButton, onClick = onClick), Alignment.Center) {
         Canvas(Modifier.size(24.dp)) {
             val u = 1.dp.toPx()
             if (gameBoy) { // the cursor points at the chosen line, a dot marks the others
@@ -579,7 +580,7 @@ internal fun RadioButton(selected: Boolean, onClick: (() -> Unit)?, modifier: Mo
 internal fun Switch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val m = LocalMenu.current
     val (line, mark) = markColors(enabled)
-    Canvas(if (onCheckedChange == null) modifier.size(48.dp, 28.dp) else modifier.toggleable(checked, enabled, Role.Switch, onCheckedChange).size(48.dp, 28.dp)) {
+    Canvas(if (onCheckedChange == null) modifier.size(48.dp, 28.dp) else modifier.toggleable(checked, enabled, Role.Switch, onValueChange = onCheckedChange).size(48.dp, 28.dp)) {
         val u = 1.dp.toPx()
         val r = when (m.style) { MenuStyle.GAME_BOY -> 0f; MenuStyle.ADVANCE -> 6 * u; MenuStyle.TOUCH -> 14 * u }
         if (checked) round(mark, 0f, r)
@@ -598,7 +599,9 @@ internal fun Slider(value: Float, onValueChange: (Float) -> Unit, modifier: Modi
     val m = LocalMenu.current
     val (line, mark) = markColors(enabled)
     val part = if (valueRange.endInclusive > valueRange.start) (value - valueRange.start) / (valueRange.endInclusive - valueRange.start) else 0f
-    MaterialSlider(value, onValueChange, modifier, enabled, onValueChangeFinished, steps = steps, valueRange = valueRange,
+    val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
+    state.value = value
+    MaterialSlider(state, onValueChange, modifier, enabled, onValueChangeFinished,
         thumb = {
             Canvas(Modifier.size(20.dp, 28.dp)) {
                 val r = when (m.style) { MenuStyle.GAME_BOY -> 0f; MenuStyle.ADVANCE -> 5.dp.toPx(); MenuStyle.TOUCH -> 10.dp.toPx() }
