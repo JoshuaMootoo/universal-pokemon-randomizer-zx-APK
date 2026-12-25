@@ -11,6 +11,7 @@ All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its ow
 - NEW: A little cartridge in the game's colour next to each game in the list.
 - NEW: Squarer buttons with rounded corners on the screens before a game is open.
 - CHANGE: "Back to my games" returns to the same place in the list. If the list looks different by then, for example because the phone was turned, it goes to that game's generation.
+- CHANGE: After saving, the page moves up to the "Saved" box.
 
 ## 1.3.0 (2026-12-08)
 

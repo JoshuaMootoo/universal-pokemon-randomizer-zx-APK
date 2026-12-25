@@ -86,12 +86,21 @@ private fun Home(c: Controller) {
             val heading = headings[cameFrom]?.takeIf { it.isAttached }
             // Turned or unfolded since, or other games in the folder: the old place is somewhere else now, so go to the generation.
             val moved = content.size.width != listWidth || content.size.height != listHeight
-            listScroll.scrollTo(if (moved && heading != null) content.localPositionOf(heading, Offset.Zero).y.toInt() else listTop)
+            listScroll.scrollTo(if (s.result != null) 0 // the game closed itself after saving: show the Saved box above the list
+                else if (moved && heading != null) content.localPositionOf(heading, Offset.Zero).y.toInt() else listTop)
             listTop = listScroll.value
             listWidth = content.size.width
             listHeight = content.size.height
         }
         cameFrom = -1
+    }
+    /** The last result that was scrolled to, by identity, so turning the phone does not scroll to it again. */
+    var shownResult by rememberSaveable { mutableIntStateOf(0) }
+    val result = s.result?.let { System.identityHashCode(it) } ?: 0
+    LaunchedEffect(result) {
+        if (result == 0 || result == shownResult) return@LaunchedEffect
+        shownResult = result
+        gameScroll.animateScrollTo(0) // the Saved box is at the top of the page
     }
     val scope = rememberCoroutineScope()
     var askNotifications by rememberSaveable { mutableStateOf(true) }
