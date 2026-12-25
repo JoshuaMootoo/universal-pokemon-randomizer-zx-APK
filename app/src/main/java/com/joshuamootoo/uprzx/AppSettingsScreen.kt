@@ -35,7 +35,7 @@ internal fun UprzxTheme(s: UiState, content: @Composable () -> Unit) {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
         WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
     }
-    MenuTheme(remember(theme, dark, style) { MenuColors(style, theme, dark) }, content)
+    MenuTheme(remember(theme, dark, style) { MenuColors(style, theme, dark) }, squarer = s.rom == null, content)
 }
 
 /** The icons of the phone's navigation bar must suit what is behind them: the bottom bar if there is one, else the page. */

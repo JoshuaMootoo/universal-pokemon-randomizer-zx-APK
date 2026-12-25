@@ -74,6 +74,9 @@ internal val LocalMenu = staticCompositionLocalOf { MenuColors(MenuStyle.TOUCH, 
 /** True inside a frame, where rows need no frame of their own. */
 private val LocalFramed = compositionLocalOf { false }
 
+/** True while no game is open: DS and 3DS buttons are then squarer, with rounded corners, instead of pills (Joshua). */
+private val LocalSquarer = staticCompositionLocalOf { false }
+
 /** Shadow of the text on the current surface, 0 = none. */
 private val LocalInkShadow = compositionLocalOf { 0 }
 
@@ -134,8 +137,8 @@ private fun shapes(style: MenuStyle): Shapes {
 }
 
 @Composable
-internal fun MenuTheme(colors: MenuColors, content: @Composable () -> Unit) =
-    CompositionLocalProvider(LocalMenu provides colors) {
+internal fun MenuTheme(colors: MenuColors, squarer: Boolean = false, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalMenu provides colors, LocalSquarer provides squarer) {
         MaterialTheme(remember(colors) { scheme(colors) }, remember(colors.style) { shapes(colors.style) },
             remember(colors.style) { typography(colors.style) }) {
             CompositionLocalProvider(LocalContentColor provides Color(colors.text), content = content)
@@ -423,6 +426,7 @@ private fun MenuButton(onClick: () -> Unit, modifier: Modifier, enabled: Boolean
         look == Look.ACTION -> Color(m.onAction)
         else -> Color(m.onSlot)
     }
+    val corner = if (LocalSquarer.current) 12.dp else 28.dp // 28: half the height of most buttons, so a pill
     val shadow = if (bare) LocalInkShadow.current else if (enabled) m.slotShadow else 0
     Row(modifier.heightIn(min = 50.dp).drawBehind {
         val u = 1.dp.toPx()
@@ -462,7 +466,7 @@ private fun MenuButton(onClick: () -> Unit, modifier: Modifier, enabled: Boolean
                 clipRect(bottom = size.height / 2) { plate(top, 4 * u) }
             }
             MenuStyle.TOUCH -> {
-                val r = minOf(size.height / 2, 28 * u)
+                val r = minOf(size.height / 2, corner.toPx())
                 when {
                     look == Look.QUIET -> drawRoundRect(ink, Offset(u, u), Size(size.width - 2 * u, size.height - 2 * u), CornerRadius(r), style = Stroke(2 * u))
                     chosenRow -> { round(Color(m.select), 0f, r); round(Color(m.header), 3 * u, r - 3 * u) }
