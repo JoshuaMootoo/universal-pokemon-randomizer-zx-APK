@@ -1,5 +1,5 @@
 /*
- * Themes: readable in every combination, and matched to the right game (no ROM, no phone).
+ * Themes: matched to the right game (no ROM, no phone). MenuStyleTest checks that they are readable.
  * Part of "UPR ZX for Android (unofficial)", GPLv3.
  */
 package com.joshuamootoo.uprzx
@@ -8,29 +8,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PaletteTest {
-    @Test fun everyThemeIsReadable() {
-        val problems = mutableListOf<String>()
-        for (t in AppTheme.entries) for (dark in listOf(false, true)) {
-            val p = Palette(t, dark)
-            fun check(what: String, a: Int, b: Int, min: Double) {
-                val c = Palette.contrast(a, b)
-                if (c < min) problems += "$t dark=$dark $what: %.2f < $min".format(c)
-            }
-            for ((name, bg) in listOf("background" to p.background, "card" to p.surface, "dialog" to p.dialog)) {
-                check("text on $name", p.onBackground, bg, 7.0)
-                check("secondary text on $name", p.onSurfaceVariant, bg, 4.5)
-                check("links on $name", p.primary, bg, 4.5)
-                check("errors on $name", p.error, bg, 4.5)
-                check("outline on $name", p.outline, bg, 2.5)
-            }
-            check("main button", p.onPrimary, p.primary, 4.5)
-            check("selector", p.onPrimaryContainer, p.primaryContainer, 4.5)
-            check("secondary container", p.onSecondaryContainer, p.secondaryContainer, 4.5)
-            check("selector against its card", p.primaryContainer, p.surface, 1.25)
-        }
-        assertTrue(problems.joinToString("\n"), problems.isEmpty())
-    }
-
     /** The names the engine reports for Joshua's 28 ROMs (tools/golden/manifests/baseline.tsv). */
     @Test fun everyGameGetsItsOwnTheme() {
         val names = mapOf(

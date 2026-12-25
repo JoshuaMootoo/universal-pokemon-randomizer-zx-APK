@@ -142,20 +142,6 @@ private fun RowScope.OptionSlider(o: Option, on: Boolean, c: Controller) {
         onValueChangeFinished = { c.setOption(o.id, dragging.roundToInt()) })
 }
 
-/** A filled button that clearly reads as tappable. An outlined one is too faint, above all in dark mode. */
-@Composable
-internal fun PickButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-                        heading: String? = null, arrow: String = "›") =
-    Button(onClick, modifier.heightIn(min = 56.dp), enabled, shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
-        Column(Modifier.weight(1f)) {
-            if (heading != null) Text(heading, style = MaterialTheme.typography.labelMedium)
-            Text(text, style = MaterialTheme.typography.titleMedium)
-        }
-        Text(arrow, style = MaterialTheme.typography.titleMedium)
-    }
-
 @Composable
 private fun Label(text: String, enabled: Boolean) = Text(text, Modifier.padding(start = 12.dp),
     color = LocalContentColor.current.copy(alpha = if (enabled) 1f else 0.38f))

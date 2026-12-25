@@ -118,6 +118,8 @@ data class UiState(
     /** AppTheme name, or null to match the game. */
     val theme: String? = null,
     val brightness: Brightness = Brightness.AUTO,
+    /** MenuStyle name, or null to match the game (1.4.0). */
+    val menuStyle: String? = null,
     /** 3DS only. */
     val outputKind: OutputKind = OutputKind.FILE,
     val batch: BatchSettings = BatchSettings(),
@@ -137,7 +139,7 @@ private val UNREADABLE = setOf(EngineException.Kind.LOAD_FAILED, EngineException
 class Controller(private val app: Application) {
     private val engineThread = Executors.newSingleThreadExecutor { r -> Thread(null, r, "uprzx-engine", 16L shl 20) }
     private val prefs = app.getSharedPreferences("app", Context.MODE_PRIVATE)
-    private val _state = MutableStateFlow(UiState(theme = prefs.getString("theme", null),
+    private val _state = MutableStateFlow(UiState(theme = prefs.getString("theme", null), menuStyle = prefs.getString("menuStyle", null),
         brightness = Brightness.entries.firstOrNull { it.name == prefs.getString("brightness", null) } ?: Brightness.AUTO,
         outputKind = OutputKind.entries.firstOrNull { it.name == prefs.getString("outputKind", null) } ?: OutputKind.FILE,
         saveLog = prefs.getBoolean("saveLog", true), welcomed = prefs.getBoolean("welcomed", false), unload = prefs.getBoolean("unload", false), batch = BatchSettings().let { d -> BatchSettings(
@@ -284,9 +286,9 @@ class Controller(private val app: Application) {
 
     /** Back to the games list. The options go with the game, as when the game is closed after saving. */
     fun closeRom() = submit("Closing the game", "The game could not be closed.") {
+        _state.update { it.copy(result = null) } // first, so the games list does not open with the Saved box above it
         closeLoaded()
         unload()
-        _state.update { it.copy(result = null) }
     }
 
     private fun restoreFolder(): String? {
@@ -322,6 +324,11 @@ class Controller(private val app: Application) {
     fun setTheme(theme: AppTheme?) {
         prefs.edit().putString("theme", theme?.name).apply()
         _state.update { it.copy(theme = theme?.name) }
+    }
+
+    fun setMenuStyle(m: MenuStyle?) {
+        prefs.edit().putString("menuStyle", m?.name).apply()
+        _state.update { it.copy(menuStyle = m?.name) }
     }
 
     fun setBrightness(b: Brightness) {
