@@ -9,6 +9,7 @@ All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its ow
 - NEW: Menu styles. The app now looks like the menus of the console the open game is for: Game Boy text boxes for generations 1 and 2, striped Game Boy Advance menus for generation 3, and DS and 3DS touch screen menus for later games. Colours still follow the game.
 - NEW: "Menu style" in App settings keeps one style for every game.
 - NEW: A little cartridge in the game's colour next to each game in the list.
+- CHANGE: "Back to my games" returns to the same place in the list. If the list looks different by then, for example because the phone was turned, it goes to that game's generation.
 
 ## 1.3.0 (2026-12-08)
 

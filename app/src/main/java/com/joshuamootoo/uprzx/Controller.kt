@@ -286,9 +286,9 @@ class Controller(private val app: Application) {
 
     /** Back to the games list. The options go with the game, as when the game is closed after saving. */
     fun closeRom() = submit("Closing the game", "The game could not be closed.") {
+        _state.update { it.copy(result = null) } // first, so the games list does not open with the Saved box above it
         closeLoaded()
         unload()
-        _state.update { it.copy(result = null) }
     }
 
     private fun restoreFolder(): String? {

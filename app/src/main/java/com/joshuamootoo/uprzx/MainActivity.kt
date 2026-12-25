@@ -63,8 +63,36 @@ private fun Home(c: Controller) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     /** Open option category, or -1; kept here so it survives switching to Settings or Seed. */
     var category by rememberSaveable { mutableIntStateOf(-1) }
-    val homeScroll = rememberScrollState()
+    /** The games list and an open game each keep their own place, so going back to the list lands where it was (Joshua). */
+    val onList = s.rom == null && s.romsFolderName != null
+    val listScroll = rememberScrollState()
+    val gameScroll = rememberScrollState()
+    val headings = remember { mutableMapOf<Int, LayoutCoordinates>() }
+    /** The list as last seen: how far down, and its size, which tells whether that place still means the same. */
+    var listTop by rememberSaveable { mutableIntStateOf(0) }
+    var listWidth by rememberSaveable { mutableIntStateOf(0) }
+    var listHeight by rememberSaveable { mutableIntStateOf(0) }
+    /** The generation of the game that was open, 0 if not recognised; -1 when there is no game to come back from. */
+    var cameFrom by rememberSaveable { mutableIntStateOf(-1) }
     var homeContent by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    LaunchedEffect(onList, s.rom?.generation, s.libraryScanning) {
+        s.rom?.let { cameFrom = it.generation }
+        if (!onList) return@LaunchedEffect
+        gameScroll.scrollTo(0) // the next game starts at its top
+        if (cameFrom == -1 || s.libraryScanning) return@LaunchedEffect
+        repeat(2) { withFrameNanos { } } // until the list has been laid out
+        val content = homeContent?.takeIf { it.isAttached }
+        if (content != null) {
+            val heading = headings[cameFrom]?.takeIf { it.isAttached }
+            // Turned or unfolded since, or other games in the folder: the old place is somewhere else now, so go to the generation.
+            val moved = content.size.width != listWidth || content.size.height != listHeight
+            listScroll.scrollTo(if (moved && heading != null) content.localPositionOf(heading, Offset.Zero).y.toInt() else listTop)
+            listTop = listScroll.value
+            listWidth = content.size.width
+            listHeight = content.size.height
+        }
+        cameFrom = -1
+    }
     val scope = rememberCoroutineScope()
     var askNotifications by rememberSaveable { mutableStateOf(true) }
     val seed = Names.parseSeed(seedText)
@@ -119,9 +147,16 @@ private fun Home(c: Controller) {
         else {
             // Outside the scrolling part, so the cog is always in reach.
             HeaderBar("UPR ZX for Android (unofficial)") { CogButton(APP_SETTINGS) { page = APP_SETTINGS } }
-            if (s.rom == null && s.romsFolderName != null) GamesBar(s, c, idle) { pickRom.launch(arrayOf("*/*")) }
+            if (onList) GamesBar(s, c, idle) { pickRom.launch(arrayOf("*/*")) }
             Column(
-            body.verticalScroll(homeScroll).onGloballyPositioned { homeContent = it }.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+            body.verticalScroll(if (onList) listScroll else gameScroll).onGloballyPositioned {
+                homeContent = it
+                if (onList && cameFrom == -1) {
+                    listTop = listScroll.value
+                    listWidth = it.size.width
+                    listHeight = it.size.height
+                }
+            }.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             s.notice?.let { Section("Notice") { Text(it); OutlinedButton({ c.dismissNotice() }) { Text("OK") } } }
@@ -162,7 +197,7 @@ private fun Home(c: Controller) {
                 }
             }
 
-            if (s.rom == null && s.romsFolderName != null) GamesList(s, c, idle)
+            if (onList) GamesList(s, c, idle, headings)
             else Section("ROM") {
                 s.rom?.let { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -245,7 +280,7 @@ private fun Home(c: Controller) {
                     val content = homeContent
                     if (content != null && header.isAttached && content.isAttached) {
                         val y = content.localPositionOf(header, Offset.Zero).y
-                        scope.launch { homeScroll.animateScrollTo(y.toInt().coerceAtLeast(0)) }
+                        scope.launch { gameScroll.animateScrollTo(y.toInt().coerceAtLeast(0)) }
                     }
                 }) { page = SEARCH }
             }

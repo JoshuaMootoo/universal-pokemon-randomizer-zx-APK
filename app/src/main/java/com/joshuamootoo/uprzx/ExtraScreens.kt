@@ -20,6 +20,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -210,12 +212,13 @@ internal fun WelcomePage(s: UiState, idle: Boolean, modifier: Modifier, choose: 
 
 /** The games in the ROMs folder (Joshua, 1.1.0): tap to open, or open with saved settings from the drop-down. */
 @Composable
-internal fun GamesList(s: UiState, c: Controller, idle: Boolean) = Section("Your games") {
+internal fun GamesList(s: UiState, c: Controller, idle: Boolean, headings: MutableMap<Int, LayoutCoordinates>) = Section("Your games") {
     Text("In ${s.romsFolderName}", style = MaterialTheme.typography.bodySmall)
     if (s.library.isEmpty() && !s.libraryScanning) Text("No games found in this folder.")
     // Grouped by generation (Joshua), in release order; files that are not games last.
     s.library.groupBy { it.game?.generation }.forEach { (gen, games) ->
-        Text(if (gen == null) "Not recognised" else "Generation $gen", Modifier.padding(top = 8.dp).semantics { heading() },
+        Text(if (gen == null) "Not recognised" else "Generation $gen",
+            Modifier.onGloballyPositioned { headings[gen ?: 0] = it }.padding(top = 8.dp).semantics { heading() },
             style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         games.forEach { g -> key(g.uri.toString()) { GameRow(g, c, idle) } }
     }

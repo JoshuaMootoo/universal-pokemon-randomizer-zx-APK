@@ -41,6 +41,7 @@ Joshua asked for an app that looks like the Pokemon games' own menus, and chose 
 - `MenuStyle.kt`: the three styles (Game Boy = gen 1-2, Game Boy Advance = gen 3, DS and 3DS = gen 4-7 and no game open) and every colour, computed from the existing themes. `MenuStyleTest` checks all text in 3 styles x 29 themes x light/dark. This replaces the old `Palette` class; `Shades` keeps the colour arithmetic.
 - `MenuKit.kt`: draws bars, frames, buttons, ticks and tabs. Its `Button`, `Checkbox`, `AlertDialog` and so on have the names of the Material ones, so the screens use them without changes.
 - Everything is drawn for this app. Fonts are free (OFL, Latin letters only, renamed), in `res/font`, credited in `third-party.txt`.
+- "Back to my games" returns to the same place in the list (Joshua, 25 Dec): the list and an open game have separate scroll states in `Home`. If the list's size changed meanwhile (turned, unfolded, other files), it goes to the heading of that game's generation.
 - No file in `src/` changed.
 
 ## 1.3.0 patch groups — status (2026-12-08)
