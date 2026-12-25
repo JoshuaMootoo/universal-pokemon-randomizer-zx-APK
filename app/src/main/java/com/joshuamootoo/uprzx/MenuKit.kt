@@ -319,7 +319,7 @@ internal fun HeaderBar(title: String, end: @Composable () -> Unit) {
                     val x = size.width * 0.64f
                     moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width, high); lineTo(x, high); lineTo(x - 12 * u, low); lineTo(0f, low); close()
                 }, Color(color))
-                edge(m.slot, 0f)
+                edge(m.action, 0f)
                 edge(m.header, 6 * u)
             }
         }
@@ -364,7 +364,7 @@ internal fun FooterBar(content: @Composable ColumnScope.() -> Unit) {
     else Box(Modifier.fillMaxWidth().drawEdgeToEdge {
         drawRect(Color(m.footer))
         val line = if (m.style == MenuStyle.TOUCH) 6.dp.toPx() else 3.dp.toPx()
-        drawRect(Color(if (m.style == MenuStyle.TOUCH) m.slot else m.frameLight), size = Size(size.width, line))
+        drawRect(Color(if (m.style == MenuStyle.TOUCH) m.action else m.frameLight), size = Size(size.width, line))
     }.then(inset)) {
         Ink(m.onFooter, m.slotShadow, false) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = if (short) 10.dp else 16.dp, bottom = if (short) 6.dp else 12.dp), Arrangement.spacedBy(10.dp), content = content)
@@ -419,7 +419,7 @@ private fun MenuButton(onClick: () -> Unit, modifier: Modifier, enabled: Boolean
         look == Look.ROW && m.style != MenuStyle.ADVANCE -> if (chosenRow) Color(m.onHeader) else Color(m.text).copy(alpha = if (enabled) 1f else 0.5f)
         !enabled && gameBoy -> Color(m.accent)
         paleOff -> Color(m.text).copy(alpha = 0.6f)
-        !enabled -> Color.White.copy(alpha = 0.85f)
+        !enabled -> Color.White.copy(alpha = if (m.style == MenuStyle.TOUCH) 0.6f else 0.85f)
         look == Look.ACTION -> Color(m.onAction)
         else -> Color(m.onSlot)
     }
@@ -469,7 +469,7 @@ private fun MenuButton(onClick: () -> Unit, modifier: Modifier, enabled: Boolean
                     look == Look.ROW && framed ->
                         drawRoundRect(Color(m.frame), Offset(u, u), Size(size.width - 2 * u, size.height - 2 * u), CornerRadius(r), style = Stroke(2 * u))
                     look == Look.ROW -> { round(Color(m.frame), 0f, r); round(Color(m.card), 0f, r, bottom = 3 * u) }
-                    !enabled -> round(if (paleOff) Color(m.frame).copy(alpha = 0.45f) else Color(0xFF50555E), 0f, r)
+                    !enabled -> round(if (paleOff) Color(m.frame).copy(alpha = 0.45f) else Color(0xFF363A42), 0f, r)
                     look == Look.ACTION -> { round(Color.White, 0f, r); round(Color(m.action), 3 * u, r - 3 * u) }
                     else -> { round(Color(m.slot), 0f, r); if (pressed) round(Color.White.copy(alpha = 0.25f), 0f, r) }
                 }
@@ -534,7 +534,7 @@ internal fun MenuTabs(labels: List<String>, selected: Int, choose: (Int) -> Unit
             val ink = when (m.style) {
                 MenuStyle.GAME_BOY -> if (on) m.onSlot else m.text
                 MenuStyle.ADVANCE -> if (on) m.accent else m.onSlot
-                MenuStyle.TOUCH -> if (on) m.onSlot else m.onHeader
+                MenuStyle.TOUCH -> if (on) m.onAction else m.onHeader
             }
             Box(Modifier.weight(if (m.style == MenuStyle.GAME_BOY) label.length + 3f else 1f)
                 .heightIn(min = if (m.style == MenuStyle.ADVANCE && on) 54.dp else 48.dp).drawBehind {
@@ -551,7 +551,7 @@ internal fun MenuTabs(labels: List<String>, selected: Int, choose: (Int) -> Unit
                                 drawRoundRect(Color(if (on) m.card else m.slotLow), Offset(3 * u, 3 * u), Size(size.width - 6 * u, size.height + 14 * u), CornerRadius(9 * u))
                             }
                         }
-                        MenuStyle.TOUCH -> if (on) round(Color(m.slot), 0f, size.height / 2)
+                        MenuStyle.TOUCH -> if (on) round(Color(m.action), 0f, size.height / 2)
                     }
                 }.selectable(on, role = Role.Tab) { choose(i) }.padding(horizontal = 4.dp, vertical = 8.dp), Alignment.Center) {
                 Ink(ink, if (on) 0 else m.slotShadow, false) {

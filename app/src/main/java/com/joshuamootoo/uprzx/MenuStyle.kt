@@ -109,10 +109,13 @@ class MenuColors(val style: MenuStyle, theme: AppTheme, val dark: Boolean) {
                 onSlot = if (dark) 0xFF0B0D10.toInt() else white
                 // Themes with little or no colour go further from grey, which would look switched off.
                 val grey = s < 0.2f
-                slot = if (dark) over(1f, if (grey) 0.85f else 0.60f, onSlot) else under(1f, if (grey) 0.34f else 0.42f)
+                slot = if (dark) over(1f, if (grey) 0.85f else 0.60f, onSlot) else under(1f, if (grey) 0.18f else 0.42f)
                 slotLow = slot
                 select = slot
-                action = slot; actionLow = slot; onAction = onSlot
+                // The main button and the chosen tab are always on a dark bar, where a dark grey would not stand out.
+                action = if (grey && !dark) 0xFFE4E6EA.toInt() else slot
+                actionLow = action
+                onAction = if (grey && !dark) bar else onSlot
                 header = bar; onHeader = white
                 footer = bar; onFooter = white
                 textShadow = 0; slotShadow = 0

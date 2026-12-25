@@ -174,7 +174,7 @@ private fun Home(c: Controller) {
                             Text(shown.title, style = MaterialTheme.typography.titleMedium)
                             if (shown.details.isNotEmpty()) Text(shown.details)
                             if (r.randomizable) {
-                                Text("${r.code}, generation ${r.generation}")
+                                Text("${r.code}, generation\u00A0${r.generation}") // the number stays with its word
                                 Text("Support: " + if (r.valid) r.support else "Unofficial ROM")
                             }
                         }
