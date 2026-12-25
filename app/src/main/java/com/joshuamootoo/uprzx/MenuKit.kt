@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -48,8 +49,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -272,12 +276,27 @@ internal fun Modifier.menuPage(): Modifier {
 
 // ---------------------------------------------------------------- bars and frames
 
+/** Draws a bar over the full width of the screen: its content stays clear of a camera or side bar, its colour does not. */
+@Composable
+private fun Modifier.drawEdgeToEdge(draw: DrawScope.() -> Unit): Modifier {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val left = WindowInsets.safeDrawing.getLeft(density, direction).toFloat()
+    val right = WindowInsets.safeDrawing.getRight(density, direction).toFloat()
+    return drawBehind { inset(-left, 0f, -right, 0f) { draw() } }
+}
+
+/** A phone on its side: the bars are kept low, to leave room for the page. */
+@Composable
+internal fun shortScreen() = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
+
 /** The top bar, which also fills the space behind the phone's status bar. */
 @Composable
 internal fun HeaderBar(title: String, end: @Composable () -> Unit) {
     val m = LocalMenu.current
     val u = with(LocalDensity.current) { 1.dp.toPx() }
-    Box(Modifier.fillMaxWidth().drawBehind {
+    val short = shortScreen()
+    Box(Modifier.fillMaxWidth().drawEdgeToEdge {
         when (m.style) {
             MenuStyle.GAME_BOY -> {
                 drawRect(Color(m.header))
@@ -306,7 +325,7 @@ internal fun HeaderBar(title: String, end: @Composable () -> Unit) {
         }
     }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
         Ink(m.onHeader, m.slotShadow, false) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 8.dp, top = 6.dp,
+            Row(Modifier.fillMaxWidth().heightIn(min = if (short) 52.dp else 64.dp).padding(start = 16.dp, end = 8.dp, top = if (short) 2.dp else 6.dp,
                 bottom = if (m.style == MenuStyle.TOUCH) 22.dp else 9.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
                     // The app's name has a part in brackets, which goes under it.
@@ -339,15 +358,16 @@ internal fun CogButton(label: String, onClick: () -> Unit) {
 @Composable
 internal fun FooterBar(content: @Composable ColumnScope.() -> Unit) {
     val m = LocalMenu.current
+    val short = shortScreen()
     val inset = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-    if (m.style == MenuStyle.GAME_BOY) Box(inset.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 12.dp)) { Section("", content = content) }
-    else Box(Modifier.fillMaxWidth().drawBehind {
+    if (m.style == MenuStyle.GAME_BOY) Box(inset.padding(start = 16.dp, end = 16.dp, top = if (short) 2.dp else 6.dp, bottom = if (short) 4.dp else 12.dp)) { Section("", content = content) }
+    else Box(Modifier.fillMaxWidth().drawEdgeToEdge {
         drawRect(Color(m.footer))
         val line = if (m.style == MenuStyle.TOUCH) 6.dp.toPx() else 3.dp.toPx()
         drawRect(Color(if (m.style == MenuStyle.TOUCH) m.slot else m.frameLight), size = Size(size.width, line))
     }.then(inset)) {
         Ink(m.onFooter, m.slotShadow, false) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp), Arrangement.spacedBy(10.dp), content = content)
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = if (short) 10.dp else 16.dp, bottom = if (short) 6.dp else 12.dp), Arrangement.spacedBy(10.dp), content = content)
         }
     }
 }
@@ -499,8 +519,15 @@ internal fun PickButton(text: String, onClick: () -> Unit, modifier: Modifier = 
 @Composable
 internal fun MenuTabs(labels: List<String>, selected: Int, choose: (Int) -> Unit) {
     val m = LocalMenu.current
-    val bar = m.style == MenuStyle.TOUCH
-    Row(Modifier.fillMaxWidth().then(if (bar) Modifier.drawBehind { round(Color(m.header), 0f, size.height / 2) }.padding(5.dp) else Modifier).selectableGroup(),
+    Row(Modifier.fillMaxWidth().then(when (m.style) {
+        MenuStyle.GAME_BOY -> Modifier
+        // The tabs stand on a line, also where nothing is directly under them.
+        MenuStyle.ADVANCE -> Modifier.drawWithContent {
+            drawContent()
+            drawRect(Color(m.frame), Offset(0f, size.height - 4.dp.toPx()), Size(size.width, 4.dp.toPx()))
+        }
+        MenuStyle.TOUCH -> Modifier.drawBehind { round(Color(m.header), 0f, size.height / 2) }.padding(5.dp)
+    }).selectableGroup(),
         Arrangement.spacedBy(4.dp), Alignment.Bottom) {
         labels.forEachIndexed { i, label ->
             val on = i == selected

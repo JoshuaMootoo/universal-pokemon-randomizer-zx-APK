@@ -107,7 +107,9 @@ class MenuColors(val style: MenuStyle, theme: AppTheme, val dark: Boolean) {
                 frame = if (dark) c(0.3f, 0.48f) else c(0.3f, 0.70f)
                 frameLight = if (dark) c(0.9f, 0.70f) else c(0.9f, 0.86f)
                 onSlot = if (dark) 0xFF0B0D10.toInt() else white
-                slot = if (dark) over(1f, 0.60f, onSlot) else under(1f, 0.42f)
+                // Themes with little or no colour go further from grey, which would look switched off.
+                val grey = s < 0.2f
+                slot = if (dark) over(1f, if (grey) 0.85f else 0.60f, onSlot) else under(1f, if (grey) 0.34f else 0.42f)
                 slotLow = slot
                 select = slot
                 action = slot; actionLow = slot; onAction = onSlot

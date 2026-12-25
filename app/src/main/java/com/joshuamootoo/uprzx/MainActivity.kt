@@ -292,7 +292,7 @@ private fun Home(c: Controller) {
                 Text(if (s.stopping) "Stopping after this game" else "Stop after this game")
             }
             // The Game Boy style asks, as the games do.
-            if (offerRandomize && idle && LocalMenu.current.style == MenuStyle.GAME_BOY) Text(when {
+            if (offerRandomize && idle && LocalMenu.current.style == MenuStyle.GAME_BOY && !shortScreen()) Text(when {
                 s.rom == null -> "Choose a game first."
                 s.folderName == null -> "Choose an output folder first."
                 else -> "What will you do?"
