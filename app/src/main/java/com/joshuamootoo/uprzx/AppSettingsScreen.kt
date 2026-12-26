@@ -1,5 +1,5 @@
 /*
- * Colour theme for the whole app, and the page where it is chosen. The colours come from Palette.
+ * The look of the whole app (menu style, colours, brightness), and the page where it is chosen. Drawn by MenuKit.
  * Part of "UPR ZX for Android (unofficial)", GPLv3, built on "Universal Pokemon Randomizer ZX"
  * by Dabomstew, Ajarmar and contributors.
  */
@@ -25,37 +25,29 @@ import androidx.core.view.WindowCompat
 
 const val APP_SETTINGS = "App settings"
 
-private fun scheme(p: Palette): ColorScheme {
-    val base = if (p.dark) darkColorScheme() else lightColorScheme()
-    fun c(v: Int) = Color(v)
-    return base.copy(
-        primary = c(p.primary), onPrimary = c(p.onPrimary),
-        primaryContainer = c(p.primaryContainer), onPrimaryContainer = c(p.onPrimaryContainer),
-        secondary = c(p.primary), onSecondary = c(p.onPrimary),
-        secondaryContainer = c(p.secondaryContainer), onSecondaryContainer = c(p.onSecondaryContainer),
-        tertiary = c(p.primary), onTertiary = c(p.onPrimary),
-        background = c(p.background), onBackground = c(p.onBackground),
-        surface = c(p.background), onSurface = c(p.onBackground), surfaceTint = c(p.primary),
-        surfaceVariant = c(p.surface), onSurfaceVariant = c(p.onSurfaceVariant),
-        surfaceContainerLowest = c(p.background), surfaceContainerLow = c(p.background), surfaceContainer = c(p.dialog),
-        surfaceContainerHigh = c(p.dialog), surfaceContainerHighest = c(p.surface),
-        outline = c(p.outline), outlineVariant = c(p.outline), error = c(p.error), onError = c(p.onError),
-    )
-}
-
 @Composable
 internal fun UprzxTheme(s: UiState, content: @Composable () -> Unit) {
     val theme = AppTheme.resolve(s.theme, s.rom?.name)
     val dark = ThemeRules.dark(theme, s.brightness, isSystemInDarkTheme())
+    val style = MenuStyle.resolve(s.menuStyle, s.rom?.generation)
     val view = LocalView.current
-    SideEffect { // status and navigation bar icons must suit this theme, which may differ from the phone's
+    SideEffect { // the top bar is dark in every style
         val window = (view.context as? Activity)?.window ?: return@SideEffect
-        WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = !dark
-            isAppearanceLightNavigationBars = !dark
-        }
+        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
     }
-    MaterialTheme(colorScheme = remember(theme, dark) { scheme(Palette(theme, dark)) }, content = content)
+    MenuTheme(remember(theme, dark, style) { MenuColors(style, theme, dark) }, squarer = s.rom == null, content)
+}
+
+/** The icons of the phone's navigation bar must suit what is behind them: the bottom bar if there is one, else the page. */
+@Composable
+internal fun NavigationBarIcons(onFooter: Boolean) {
+    val m = LocalMenu.current
+    val lightBehind = !m.dark && !(onFooter && m.style != MenuStyle.GAME_BOY)
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = lightBehind
+    }
 }
 
 @Composable
@@ -94,6 +86,15 @@ internal fun AppSettingsPage(s: UiState, c: Controller, idle: Boolean, modifier:
             }
             item { PickButton(ABOUT, { go(ABOUT) }, Modifier.fillMaxWidth()) }
             item {
+                Section("Menu style") {
+                    Choice("Match the game", s.menuStyle == null, null) { c.setMenuStyle(null) }
+                    MenuStyle.entries.forEach { m -> Choice(m.label, s.menuStyle == m.name, null) { c.setMenuStyle(m) } }
+                    Text("Match the game looks like the menus of the console the open game is for: Game Boy for generations 1 and 2, " +
+                        "Game Boy Advance for generation 3, DS and 3DS for later games and while no game is open.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            item {
                 Section("Brightness") {
                     Brightness.entries.forEach { b -> Choice(b.label, s.brightness == b, null) { c.setBrightness(b) } }
                     Text("Automatic follows the phone, except that Black themes are dark and White themes are light.",
@@ -113,7 +114,7 @@ internal fun AppSettingsPage(s: UiState, c: Controller, idle: Boolean, modifier:
 }
 
 private fun swatch(t: AppTheme, s: UiState, phoneDark: Boolean) =
-    Color(Palette(t, ThemeRules.dark(t, s.brightness, phoneDark)).primary)
+    Color(MenuColors(MenuStyle.TOUCH, t, ThemeRules.dark(t, s.brightness, phoneDark)).slot)
 
 @Composable
 internal fun Choice(label: String, selected: Boolean, swatch: Color?, choose: () -> Unit) =

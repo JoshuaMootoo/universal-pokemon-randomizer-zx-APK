@@ -4,6 +4,15 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
+## 1.4.0 (not released yet)
+
+- NEW: Menu styles. The app now looks like the menus of the console the open game is for: Game Boy text boxes for generations 1 and 2, striped Game Boy Advance menus for generation 3, and DS and 3DS touch screen menus for later games. Colours still follow the game.
+- NEW: "Menu style" in App settings keeps one style for every game.
+- NEW: A little cartridge in the game's colour next to each game in the list.
+- NEW: Squarer buttons with rounded corners on the screens before a game is open.
+- CHANGE: "Back to my games" returns to the same place in the list. If the list looks different by then, for example because the phone was turned, it goes to that game's generation.
+- CHANGE: After saving, the page moves up to the "Saved" box.
+
 ## 1.3.0 (2026-12-08)
 
 - CHANGE: Each game has its own patches and groups, like saved settings: a patch imported on Platinum only shows on Platinum. Patches from 1.2.0 move to the game they were last used with. Ones never used ask, on the Patches page, which game they are for.

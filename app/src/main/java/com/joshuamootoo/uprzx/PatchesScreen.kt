@@ -10,6 +10,7 @@ package com.joshuamootoo.uprzx
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -330,7 +331,7 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
 private fun DraftRow(number: Int, name: String, drag: Reorder, key: String, modifier: Modifier, remove: () -> Unit) {
     val held = drag.key == key
     Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer,
-        shadowElevation = if (held) 8.dp else 0.dp) {
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline), shadowElevation = if (held) 8.dp else 0.dp) {
         Row(Modifier.padding(start = 4.dp, end = 4.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             DragHandle(drag, key, true)
             Box(Modifier.size(28.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
@@ -349,7 +350,7 @@ private fun PatchRow(p: PatchStore.Entry, ticked: Boolean, applied: Boolean, idl
                      tick: (Boolean) -> Unit, modifier: Modifier, more: () -> Unit) {
     val held = drag.key == key
     Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = if (held) 8.dp else 0.dp) {
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline), shadowElevation = if (held) 8.dp else 0.dp) {
         Row(Modifier.padding(start = 4.dp, end = 4.dp).heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
             DragHandle(drag, key, idle)
             Checkbox(ticked, tick)

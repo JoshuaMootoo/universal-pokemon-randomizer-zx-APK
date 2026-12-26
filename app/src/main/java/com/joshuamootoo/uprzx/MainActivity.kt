@@ -25,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -32,7 +33,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val s by controller.state.collectAsState()
             UprzxTheme(s) {
-                Surface(Modifier.fillMaxSize()) { Home(controller) }
+                Surface(Modifier.fillMaxSize(), color = Color.Transparent) { Home(controller) }
             }
         }
     }
@@ -63,8 +63,45 @@ private fun Home(c: Controller) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     /** Open option category, or -1; kept here so it survives switching to Settings or Seed. */
     var category by rememberSaveable { mutableIntStateOf(-1) }
-    val homeScroll = rememberScrollState()
+    /** The games list and an open game each keep their own place, so going back to the list lands where it was (Joshua). */
+    val onList = s.rom == null && s.romsFolderName != null
+    val listScroll = rememberScrollState()
+    val gameScroll = rememberScrollState()
+    val headings = remember { mutableMapOf<Int, LayoutCoordinates>() }
+    /** The list as last seen: how far down, and its size, which tells whether that place still means the same. */
+    var listTop by rememberSaveable { mutableIntStateOf(0) }
+    var listWidth by rememberSaveable { mutableIntStateOf(0) }
+    var listHeight by rememberSaveable { mutableIntStateOf(0) }
+    /** The generation of the game that was open, 0 if not recognised; -1 when there is no game to come back from. */
+    var cameFrom by rememberSaveable { mutableIntStateOf(-1) }
     var homeContent by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    LaunchedEffect(onList, s.rom?.generation, s.libraryScanning) {
+        s.rom?.let { cameFrom = it.generation }
+        if (!onList) return@LaunchedEffect
+        gameScroll.scrollTo(0) // the next game starts at its top
+        if (cameFrom == -1 || s.libraryScanning) return@LaunchedEffect
+        repeat(2) { withFrameNanos { } } // until the list has been laid out
+        val content = homeContent?.takeIf { it.isAttached }
+        if (content != null) {
+            val heading = headings[cameFrom]?.takeIf { it.isAttached }
+            // Turned or unfolded since, or other games in the folder: the old place is somewhere else now, so go to the generation.
+            val moved = content.size.width != listWidth || content.size.height != listHeight
+            listScroll.scrollTo(if (s.result != null) 0 // the game closed itself after saving: show the Saved box above the list
+                else if (moved && heading != null) content.localPositionOf(heading, Offset.Zero).y.toInt() else listTop)
+            listTop = listScroll.value
+            listWidth = content.size.width
+            listHeight = content.size.height
+        }
+        cameFrom = -1
+    }
+    /** The last result that was scrolled to, by identity, so turning the phone does not scroll to it again. */
+    var shownResult by rememberSaveable { mutableIntStateOf(0) }
+    val result = s.result?.let { System.identityHashCode(it) } ?: 0
+    LaunchedEffect(result) {
+        if (result == 0 || result == shownResult) return@LaunchedEffect
+        shownResult = result
+        gameScroll.animateScrollTo(0) // the Saved box is at the top of the page
+    }
     val scope = rememberCoroutineScope()
     var askNotifications by rememberSaveable { mutableStateOf(true) }
     val seed = Names.parseSeed(seedText)
@@ -96,28 +133,39 @@ private fun Home(c: Controller) {
     BackHandler(page.isNotEmpty()) { page = parentOf(page) }
     val savePreset = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { if (it != null) c.savePreset(it) }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+    // The pages behind the cog are not about this game.
+    val offerRandomize = page !in APP_PAGES && (s.welcomed || s.folderName != null)
+    val footer = offerRandomize || s.stage != null || s.canStop
+    NavigationBarIcons(onFooter = footer)
+    // The bars at the top and bottom reach under the phone's own bars, and keep their content clear of them.
+    val belowPage = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+    Column(Modifier.fillMaxSize().menuPage().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+        val body = Modifier.weight(1f).consumeWindowInsets(belowPage)
         if (s.engineReady && !s.welcomed && s.folderName == null)
-            WelcomePage(s, idle, Modifier.weight(1f), { pickFolder.launch(null) }, { pickRomsFolder.launch(null) }) { c.welcomeDone() }
-        else if (page == APP_SETTINGS) AppSettingsPage(s, c, idle, Modifier.weight(1f), { page = "" }, { pickFolder.launch(null) }, { pickRomsFolder.launch(null) }) { page = it }
-        else if (page == NAMES) NamesPage(s, c, idle, Modifier.weight(1f)) { page = APP_SETTINGS }
-        else if (page == BATCH) BatchPage(s, c, idle, Modifier.weight(1f)) { page = APP_SETTINGS }
-        else if (page == ABOUT) AboutPage(c.version, Modifier.weight(1f), { page = APP_SETTINGS }) { page = it }
-        else if (page == LICENCE || page == THIRD_PARTY) LicencePage(page, Modifier.weight(1f)) { page = ABOUT }
-        else if (page == PRESET) PresetPage(c, idle, Modifier.weight(1f)) { page = "" }
-        else if (page == PATCHES && s.rom != null) PatchesPage(s, c, idle, Modifier.weight(1f)) { page = "" }
-        else if (page == SAVED && s.options.isNotEmpty()) SavedSettingsPage(s, c, idle, Modifier.weight(1f),
+            WelcomePage(s, idle, body, { pickFolder.launch(null) }, { pickRomsFolder.launch(null) }) { c.welcomeDone() }
+        else if (page == APP_SETTINGS) AppSettingsPage(s, c, idle, body, { page = "" }, { pickFolder.launch(null) }, { pickRomsFolder.launch(null) }) { page = it }
+        else if (page == NAMES) NamesPage(s, c, idle, body) { page = APP_SETTINGS }
+        else if (page == BATCH) BatchPage(s, c, idle, body) { page = APP_SETTINGS }
+        else if (page == ABOUT) AboutPage(c.version, body, { page = APP_SETTINGS }) { page = it }
+        else if (page == LICENCE || page == THIRD_PARTY) LicencePage(page, body) { page = ABOUT }
+        else if (page == PRESET) PresetPage(c, idle, body) { page = "" }
+        else if (page == PATCHES && s.rom != null) PatchesPage(s, c, idle, body) { page = "" }
+        else if (page == SAVED && s.options.isNotEmpty()) SavedSettingsPage(s, c, idle, body,
             { pickSettings.launch(arrayOf("*/*")) }) { page = "" }
-        else if (page.isNotEmpty() && s.options.isNotEmpty()) OptionsPage(page, s, c, idle, Modifier.weight(1f)) { page = it }
+        else if (page.isNotEmpty() && s.options.isNotEmpty()) OptionsPage(page, s, c, idle, body) { page = it }
         else {
             // Outside the scrolling part, so the cog is always in reach.
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("UPR ZX for Android (unofficial)", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                IconButton({ page = APP_SETTINGS }) { Icon(painterResource(R.drawable.ic_cog), APP_SETTINGS) }
-            }
-            if (s.rom == null && s.romsFolderName != null) GamesBar(s, c, idle) { pickRom.launch(arrayOf("*/*")) }
+            HeaderBar("UPR ZX for Android (unofficial)") { CogButton(APP_SETTINGS) { page = APP_SETTINGS } }
+            if (onList) GamesBar(s, c, idle) { pickRom.launch(arrayOf("*/*")) }
             Column(
-            Modifier.weight(1f).verticalScroll(homeScroll).onGloballyPositioned { homeContent = it }.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+            body.verticalScroll(if (onList) listScroll else gameScroll).onGloballyPositioned {
+                homeContent = it
+                if (onList && cameFrom == -1) {
+                    listTop = listScroll.value
+                    listWidth = it.size.width
+                    listHeight = it.size.height
+                }
+            }.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             s.notice?.let { Section("Notice") { Text(it); OutlinedButton({ c.dismissNotice() }) { Text("OK") } } }
@@ -158,7 +206,7 @@ private fun Home(c: Controller) {
                 }
             }
 
-            if (s.rom == null && s.romsFolderName != null) GamesList(s, c, idle)
+            if (onList) GamesList(s, c, idle, headings)
             else Section("ROM") {
                 s.rom?.let { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -170,7 +218,7 @@ private fun Home(c: Controller) {
                             Text(shown.title, style = MaterialTheme.typography.titleMedium)
                             if (shown.details.isNotEmpty()) Text(shown.details)
                             if (r.randomizable) {
-                                Text("${r.code}, generation ${r.generation}")
+                                Text("${r.code}, generation\u00A0${r.generation}") // the number stays with its word
                                 Text("Support: " + if (r.valid) r.support else "Unofficial ROM")
                             }
                         }
@@ -216,9 +264,7 @@ private fun Home(c: Controller) {
             // Settings and seed belong to a game (Joshua): shown once one is open.
             // Settings, Options and Seed as tabs under the ROM (Joshua), shown once a game is open.
             if (s.preset == null && canRandomize) {
-                PrimaryTabRow(tab.coerceAtMost(2)) {
-                    listOf("Settings", "Options", "Seed").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) }
-                }
+                MenuTabs(listOf("Settings", "Options", "Seed"), tab.coerceAtMost(2)) { tab = it }
             }
 
             if (s.preset == null && canRandomize && tab == 0) Section("") {
@@ -243,7 +289,7 @@ private fun Home(c: Controller) {
                     val content = homeContent
                     if (content != null && header.isAttached && content.isAttached) {
                         val y = content.localPositionOf(header, Offset.Zero).y
-                        scope.launch { homeScroll.animateScrollTo(y.toInt().coerceAtLeast(0)) }
+                        scope.launch { gameScroll.animateScrollTo(y.toInt().coerceAtLeast(0)) }
                     }
                 }) { page = SEARCH }
             }
@@ -280,7 +326,8 @@ private fun Home(c: Controller) {
         }
         }
 
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!footer) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
+        else FooterBar {
             s.stage?.let {
                 Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -288,15 +335,20 @@ private fun Home(c: Controller) {
             if (s.canStop) OutlinedButton({ c.stopBatch() }, Modifier.fillMaxWidth(), enabled = !s.stopping) {
                 Text(if (s.stopping) "Stopping after this game" else "Stop after this game")
             }
-            // The pages behind the cog are not about this game.
-            if (page !in APP_PAGES && (s.welcomed || s.folderName != null)) Button(
+            // The Game Boy style asks, as the games do.
+            if (offerRandomize && idle && LocalMenu.current.style == MenuStyle.GAME_BOY && !shortScreen()) Text(when {
+                s.rom == null -> "Choose a game first."
+                s.folderName == null -> "Choose an output folder first."
+                else -> "What will you do?"
+            })
+            if (offerRandomize) ActionButton(
                 onClick = {
                     if (Build.VERSION.SDK_INT >= 33 && askNotifications) {
                         askNotifications = false
                         askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else start()
                 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                modifier = Modifier.fillMaxWidth(),
                 enabled = idle && canRandomize && s.folderName != null && (s.batch.enabled || s.preset != null || seed is Names.SeedInput.Ok) &&
                     s.preset?.ready != false,
             ) { Text(if (s.batch.enabled && s.preset == null) "Randomize and save ${s.batch.count} games" else "Randomize and save") }
@@ -327,17 +379,6 @@ private fun Home(c: Controller) {
                 }) { Text("Share report") }
             },
         )
-    }
-}
-
-@Composable
-internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Empty under a tab, which already names it.
-            if (title.isNotEmpty()) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge)
-            content()
-        }
     }
 }
 
