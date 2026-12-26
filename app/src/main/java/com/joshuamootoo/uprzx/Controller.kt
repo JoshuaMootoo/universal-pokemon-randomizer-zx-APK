@@ -179,6 +179,8 @@ class Controller(private val app: Application) {
     private var hackTarget: File? = null
     private var hackProfile: HackTransplant.Profile? = null
     private var hackBase: Map<String, ByteArray>? = null
+    /** The options from before a patched game that cannot be randomized was opened: it has none, but they come back without it. */
+    private var keptSettings: String? = null
     private var loaded: LoadedRom? = null
     private var model: OptionModel? = null
     /** The settings on screen came from this game's saved list, so they are not carried over to another ROM. */
@@ -582,6 +584,7 @@ class Controller(private val app: Application) {
         hackTarget = null
         hackProfile = null
         hackBase = null
+        keptSettings = carry?.settings
         // With other patches it is still the same game, so it stays on screen meanwhile.
         _state.update { if (carry != null) it.copy(result = null)
             else it.copy(rom = null, warnings = emptyList(), result = null, options = emptyList(), limit = null) }
@@ -767,7 +770,7 @@ class Controller(private val app: Application) {
         val before = _state.value.rom?.patches ?: emptyList()
         if (patches == before) return@submit
         val s = _state.value
-        val carry = Carry(model?.settings()?.toString(), s.settingsName, s.optionsChanged, fromList, importPending, s.warnings)
+        val carry = Carry(model?.settings()?.toString() ?: keptSettings, s.settingsName, s.optionsChanged, fromList, importPending, s.warnings)
         try {
             openRom(uri, patches, carry)
         } catch (t: Throwable) {
@@ -1213,7 +1216,7 @@ class Controller(private val app: Application) {
                     try {
                         val parts = HackTransplant.apply(hackProfile!!, hackBase!!, randomized, target, out)
                         if (parts.isEmpty()) throw AppException("None of the chosen options can be carried into the patched game. Only these " +
-                            "can: " + ui.hack!!.parts.joinToString(", ").lowercase() + ".")
+                            "can: " + listed(ui.hack!!.parts) + ".")
                         carried = parts
                         out
                     } catch (t: Throwable) {
@@ -1241,7 +1244,7 @@ class Controller(private val app: Application) {
                 r.romKey?.takeIf { batch == null }?.let(Uri::parse))
             preset = null
             _state.update { it.copy(result = result, preset = null,
-                notice = carried?.let { c -> "Copied into the patched game: " + c.joinToString(", ").lowercase() + ". Everything else is as the hack has it." }) }
+                notice = carried?.let { c -> "Copied into the patched game: " + listed(c) + ". Everything else is as the hack has it." }) }
         } catch (t: Throwable) {
             marker.delete() // RomJob already removed its partial files
             val e = describe("Randomizing failed.", t, usedSeed, settingsString)
@@ -1264,6 +1267,7 @@ class Controller(private val app: Application) {
         hackTarget = null
         hackProfile = null
         hackBase = null
+        keptSettings = null
         romDir.listFiles()?.forEach { it.delete() }
         settingsFile.delete()
         fromList = false

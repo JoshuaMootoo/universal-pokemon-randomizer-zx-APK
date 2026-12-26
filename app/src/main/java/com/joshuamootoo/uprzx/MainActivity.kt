@@ -61,8 +61,8 @@ private fun Home(c: Controller) {
     var seedText by rememberSaveable { mutableStateOf("") }
     /** 0 Settings, 1 Options, 2 Seed. */
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    /** Open option category, or -1; kept here so it survives switching to Settings or Seed. */
-    var category by rememberSaveable { mutableIntStateOf(-1) }
+    /** Open option category, or -1; kept here so it survives switching to Settings or Seed. Closed for a recognised hack, whose list is shorter. */
+    var category by rememberSaveable(s.rom?.hack?.name) { mutableIntStateOf(-1) }
     /** The games list and an open game each keep their own place, so going back to the list lands where it was (Joshua). */
     val onList = s.rom == null && s.romsFolderName != null
     val listScroll = rememberScrollState()
@@ -101,6 +101,12 @@ private fun Home(c: Controller) {
         if (result == 0 || result == shownResult) return@LaunchedEffect
         shownResult = result
         gameScroll.animateScrollTo(0) // the Saved box is at the top of the page
+    }
+    /** The same for a notice, which is also at the top: "Save without randomizing" is further down. */
+    var shownNotice by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(s.notice) {
+        if (s.notice != null && s.notice != shownNotice && s.rom != null) gameScroll.animateScrollTo(0)
+        shownNotice = s.notice
     }
     val scope = rememberCoroutineScope()
     var askNotifications by rememberSaveable { mutableStateOf(true) }
@@ -394,7 +400,7 @@ private fun Home(c: Controller) {
 internal fun Warning(text: String) = Text(text, color = MaterialTheme.colorScheme.error)
 
 /** Labels in the middle of a sentence: "Gift and static Pokemon", "TMs" becomes "gift and static Pokemon, TMs". */
-private fun listed(labels: List<String>) =
+internal fun listed(labels: List<String>) =
     labels.joinToString(", ") { if (it.length > 1 && it[1].isUpperCase()) it else it.replaceFirstChar(Char::lowercase) }
 
 /** What can and cannot be randomized in the open patched game (1.4.0, Joshua: the app should know, so the user need not). */

@@ -109,7 +109,8 @@ public final class HackTransplant {
 
     static boolean is(Profile p, File original, File patched) {
         try {
-            return p.gameCode.equals(gameCode(original)) && p.gameCode.equals(gameCode(patched)) && matches(p, original, patched);
+            return p.gameCode.equals(gameCode(original)) && p.gameCode.equals(gameCode(patched)) && complete(original) && complete(patched)
+                    && matches(p, original, patched);
         } catch (IOException | RuntimeException e) {
             return false; // its file system cannot be read, so it is not a hack the method was checked with
         }
@@ -121,6 +122,19 @@ public final class HackTransplant {
             f.seek(0x0C);
             f.readFully(code);
             return new String(code, US_ASCII);
+        }
+    }
+
+    /** The tables NDSRom starts with are inside the file. Asked first, because its constructor leaves a file it cannot read open. */
+    private static boolean complete(File rom) throws IOException {
+        try (RandomAccessFile f = new RandomAccessFile(rom, "r")) {
+            for (int at : new int[] {0x40, 0x48, 0x50}) { // file names, file positions, overlays: offset, then size
+                f.seek(at);
+                long offset = Integer.reverseBytes(f.readInt()) & 0xFFFFFFFFL;
+                long size = Integer.reverseBytes(f.readInt()) & 0xFFFFFFFFL;
+                if (offset + size > f.length()) return false;
+            }
+            return true;
         }
     }
 
