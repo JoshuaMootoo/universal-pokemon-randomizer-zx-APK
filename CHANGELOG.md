@@ -4,7 +4,7 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
-## 1.4.0 (not released yet)
+## 1.4.0 (2026-12-26)
 
 - NEW: Menu styles. The app now looks like the menus of the console the open game is for: Game Boy text boxes for generations 1 and 2, striped Game Boy Advance menus for generation 3, and DS and 3DS touch screen menus for later games. Colours still follow the game.
 - NEW: "Menu style" in App settings keeps one style for every game.
