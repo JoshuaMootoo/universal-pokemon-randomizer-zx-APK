@@ -4,6 +4,13 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
+## 1.5.0 (not released yet)
+
+- NEW: A patches folder. Choose a folder in App settings or on a game's Patches page, and the app makes an empty folder in it for each game in your ROMs folder. Put patch files in a game's folder with your phone's file explorer and they show up in the app.
+- NEW: Patch groups are folders. Make a folder inside a game's folder to make a group, or make the group in the app and the folder appears. Moving, renaming and deleting work both ways.
+- NEW: Patches and groups already in the app move into the folder when you choose it. They then stay on your phone if you uninstall the app. Without a patches folder, patches work as before.
+- The app never changes your ROMs folder, so the patches folder must be a different one.
+
 ## 1.4.0 (2026-12-26)
 
 - NEW: Menu styles. The app now looks like the menus of the console the open game is for: Game Boy text boxes for generations 1 and 2, striped Game Boy Advance menus for generation 3, and DS and 3DS touch screen menus for later games. Colours still follow the game.

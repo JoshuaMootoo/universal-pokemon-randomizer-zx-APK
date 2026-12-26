@@ -52,7 +52,7 @@ internal fun NavigationBarIcons(onFooter: Boolean) {
 
 @Composable
 internal fun AppSettingsPage(s: UiState, c: Controller, idle: Boolean, modifier: Modifier, home: () -> Unit,
-                             chooseFolder: () -> Unit, chooseRoms: () -> Unit, go: (String) -> Unit) {
+                             chooseFolder: () -> Unit, chooseRoms: () -> Unit, choosePatches: () -> Unit, go: (String) -> Unit) {
     val phoneDark = isSystemInDarkTheme()
     Column(modifier) {
         PageTitle(APP_SETTINGS, home)
@@ -72,6 +72,19 @@ internal fun AppSettingsPage(s: UiState, c: Controller, idle: Boolean, modifier:
                         Text(if (s.romsFolderName == null) "Choose ROMs folder" else "Change ROMs folder")
                     }
                     if (s.romsFolderName != null) OutlinedButton({ c.forgetRomsFolder() }, enabled = idle) { Text("Stop listing my games") }
+                }
+            }
+            item {
+                Section("Patches folder") {
+                    Text(s.patchesFolderName ?: if (s.patchesFolderLost) PATCHES_LOST else PATCHES_FOLDER_HELP)
+                    Button(choosePatches, Modifier.fillMaxWidth(), enabled = idle) {
+                        Text(if (s.patchesFolderName == null) "Choose patches folder" else "Change patches folder")
+                    }
+                    if (s.patchesFolderName != null || s.patchesFolderLost) {
+                        OutlinedButton({ c.forgetPatchesFolder() }, enabled = idle) { Text("Stop using this folder") }
+                        Text("The patches in it stay there. The app only lists them while the folder is chosen.",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
             item {

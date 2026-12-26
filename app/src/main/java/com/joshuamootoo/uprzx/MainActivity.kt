@@ -52,6 +52,12 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Back from a file explorer, perhaps: the patches folder may have changed. */
+    override fun onStart() {
+        super.onStart()
+        (application as UprzxApp).controller.rescanPatches()
+    }
 }
 
 @Composable
@@ -117,6 +123,7 @@ private fun Home(c: Controller) {
     val pickSettings = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) c.chooseSettings(it) }
     val pickUpdate = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) c.chooseUpdate(it) }
     val pickRomsFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) c.chooseRomsFolder(it) }
+    val pickPatchesFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) c.choosePatchesFolder(it) }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) c.chooseFolder(it) }
     fun start() { if (s.batch.enabled || s.preset != null) c.startJob(context, null) else (Names.parseSeed(seedText) as? Names.SeedInput.Ok)?.let { c.startJob(context, it.seed) } }
     // The job runs whether or not notifications are allowed; without them only the progress line is missing.
@@ -153,13 +160,14 @@ private fun Home(c: Controller) {
         val body = Modifier.weight(1f).consumeWindowInsets(belowPage)
         if (s.engineReady && !s.welcomed && s.folderName == null)
             WelcomePage(s, idle, body, { pickFolder.launch(null) }, { pickRomsFolder.launch(null) }) { c.welcomeDone() }
-        else if (page == APP_SETTINGS) AppSettingsPage(s, c, idle, body, { page = "" }, { pickFolder.launch(null) }, { pickRomsFolder.launch(null) }) { page = it }
+        else if (page == APP_SETTINGS) AppSettingsPage(s, c, idle, body, { page = "" }, { pickFolder.launch(null) }, { pickRomsFolder.launch(null) },
+            { pickPatchesFolder.launch(null) }) { page = it }
         else if (page == NAMES) NamesPage(s, c, idle, body) { page = APP_SETTINGS }
         else if (page == BATCH) BatchPage(s, c, idle, body) { page = APP_SETTINGS }
         else if (page == ABOUT) AboutPage(c.version, body, { page = APP_SETTINGS }) { page = it }
         else if (page == LICENCE || page == THIRD_PARTY) LicencePage(page, body) { page = ABOUT }
         else if (page == PRESET) PresetPage(c, idle, body) { page = "" }
-        else if (page == PATCHES && s.rom != null) PatchesPage(s, c, idle, body) { page = "" }
+        else if (page == PATCHES && s.rom != null) PatchesPage(s, c, idle, body, { pickPatchesFolder.launch(null) }) { page = "" }
         else if (page == SAVED && s.options.isNotEmpty()) SavedSettingsPage(s, c, idle, body,
             { pickSettings.launch(arrayOf("*/*")) }) { page = "" }
         else if (page.isNotEmpty() && s.options.isNotEmpty()) OptionsPage(page, s, c, idle, body) { page = it }
