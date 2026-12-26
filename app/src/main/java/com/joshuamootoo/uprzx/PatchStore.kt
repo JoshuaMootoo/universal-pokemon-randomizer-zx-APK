@@ -31,6 +31,10 @@ interface PatchLibrary {
     fun deleteGroup(name: String)
     fun setGroup(patch: String, group: String?)
     fun setGame(name: String, game: String)
+    /** The [Entry][PatchStore.Entry] key a patch has now, after what was moved and renamed here since [followed]. */
+    fun follow(key: String): String = key
+    /** The caller has the new keys. */
+    fun followed() {}
 }
 
 class PatchStore(private val root: File) : PatchLibrary {

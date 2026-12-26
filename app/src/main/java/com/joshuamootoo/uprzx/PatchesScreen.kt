@@ -285,7 +285,9 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
     val groupTaken = { from: String?, n: String -> s.patchGroups.firstOrNull { it != from && it.equals(n, true) }?.let { "$it already exists" } }
     renamingGroup?.let { g ->
         NameDialog("Rename the group", g, { n -> groupTaken(g, n) }, blocked = true, { renamingGroup = null }, PatchStore::validName) {
-            renamingGroup = null; c.renamePatchGroup(g, it)
+            renamingGroup = null
+            if (openGroup == g) openGroup = if (inFolder) FolderPatches.safe(it) else it.trim() // stays open
+            c.renamePatchGroup(g, it)
         }
     }
     naming?.let { what ->

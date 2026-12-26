@@ -92,6 +92,23 @@ class FolderPatches(private val root: PatchNode, private val game: String, priva
         orderFile.writeText(paths.filter { '\n' !in it }.joinToString("") { "$it\n" })
     }
 
+    /** Paths changed here, in turn; one ending in "/" is a whole folder. */
+    private val changes = mutableListOf<Pair<String, String>>()
+
+    private fun relocated(path: String, change: Pair<String, String>): String {
+        val (from, to) = change
+        return if (path == from) to else if (from.endsWith("/") && path.startsWith(from)) to + path.removePrefix(from) else path
+    }
+
+    private fun changed(from: String, to: String) {
+        changes += from to to
+        saveOrder(savedOrder().map { relocated(it, from to to) })
+    }
+
+    override fun follow(key: String): String = changes.fold(key, ::relocated)
+
+    override fun followed() = changes.clear()
+
     private fun Scan.find(name: String) = files.firstOrNull { it.name == name } ?: throw IOException("This patch is no longer in your patches folder")
 
     private fun Scan.group(name: String) = groups.firstOrNull { it.name.equals(name, true) }
@@ -149,13 +166,11 @@ class FolderPatches(private val root: PatchNode, private val game: String, priva
         return out
     }
 
-    /** Copies, checks, and only then deletes, as not every storage can move a file. Returns the new path. */
-    private fun move(node: PatchNode, path: String, folder: PatchNode, folderPath: String): String {
+    /** Copies, checks, and only then deletes, as not every storage can move a file. */
+    private fun move(node: PatchNode, path: String, folder: PatchNode, folderPath: String) {
         val made = write(folder, node.name, fetch(node))
         node.delete()
-        val to = folderPath + made.name
-        saveOrder(savedOrder().map { if (it == path) to else it })
-        return to
+        changed(path, folderPath + made.name)
     }
 
     override fun setGroup(patch: String, group: String?) {
@@ -178,7 +193,7 @@ class FolderPatches(private val root: PatchNode, private val game: String, priva
         if (clean == g.name) return clean
         s.group(clean)?.let { if (it.id != g.id) throw IOException("There is already a group called ${it.name}") }
         val made = renameNode(g, clean)
-        saveOrder(savedOrder().map { if (it.startsWith(g.name + "/")) made.name + it.removePrefix(g.name) else it })
+        changed(g.name + "/", made.name + "/")
         return made.name
     }
 
@@ -210,7 +225,7 @@ class FolderPatches(private val root: PatchNode, private val game: String, priva
         if (file == f.node.name) return f.name
         val made = renameNode(f.node, file)
         val path = f.path.removeSuffix(f.node.name) + made.name
-        saveOrder(savedOrder().map { if (it == f.path) path else it })
+        changed(f.path, path)
         return scan().files.firstOrNull { it.path == path }?.name ?: throw IOException("cannot rename")
     }
 

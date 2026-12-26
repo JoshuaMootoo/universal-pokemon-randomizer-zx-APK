@@ -909,21 +909,26 @@ class Controller(private val app: Application) {
     private fun patchLists() = try { patchStore.read() } catch (_: IOException) { PatchLibrary.Lists(emptyList(), emptyList()) }
 
     /**
-     * Reads the list again. A patch keeps its tick if its file is still at the same place or it has the same name; one that is
-     * gone loses it, so the game is patched again without it. [renamed]: old and new name, by the app.
+     * Reads the list again. A patch keeps its tick if its file is still there, also where the app moved it. Otherwise a new file
+     * of the same name gets it (moved by a file explorer), but never one that was in the list already: that is another patch.
+     * One that is gone loses it, so the game is patched again without it. [renamed]: old and new name, by the app.
+     * The open game still has a removed patch in it until then, under a name no patch in the list has.
      */
     private fun refreshPatches(renamed: Pair<String, String>? = null) {
         val lists = patchStore.read()
         val unsorted = PatchStore.unsorted(patchRoot)
         val byKey = lists.patches.associate { it.key to it.name }
-        val names = byKey.values.toSet()
+        val from = patchStore
         _state.update { s ->
-            val keys = s.patchList.associate { it.name to it.key }
+            val keys = s.patchList.associate { it.name to from.follow(it.key) }
+            val known = keys.values.toSet()
+            val arrived = lists.patches.filter { it.key !in known }.map { it.name }.toSet()
             fun now(name: String): String? =
-                if (name == renamed?.first) renamed.second else byKey[keys[name]] ?: name.takeIf { it in names }
+                if (name == renamed?.first) renamed.second else byKey[keys[name]] ?: name.takeIf { it in arrived }
             s.copy(patchList = lists.patches, patchGroups = lists.groups, unsortedPatches = unsorted,
-                ticked = s.ticked.mapNotNull(::now).distinct(), rom = s.rom?.let { r -> r.copy(patches = r.patches.map { now(it) ?: it }) })
+                ticked = s.ticked.mapNotNull(::now).distinct(), rom = s.rom?.let { r -> r.copy(patches = r.patches.map { now(it) ?: "$it (removed)" }) })
         }
+        from.followed()
     }
 
     /** 1.2.0 patches never used with a game: the user says they are for the open game (1.3.0). */

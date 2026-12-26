@@ -135,6 +135,26 @@ class FolderPatchesTest {
         assertEquals(listOf("z", "a", "b", "new"), names())
     }
 
+    /** Ticks follow the file, not the name: another patch may have that name. */
+    @Test fun aMovedPatchCanBeFollowed() {
+        put("same.bps", "1")
+        put("G/same.bps", "2")
+        val p = patches()
+        p.setGroup("same", "G")
+        val moved = p.follow("same.bps")
+        assertEquals("G/same (2).bps", moved)
+        assertEquals("G/same.bps", p.follow("G/same.bps"))
+        p.renameGroup("G", "H")
+        assertEquals("H/same (2).bps", p.follow("same.bps"))
+        put("same.bps", "3")
+        p.deleteGroup("H")
+        val now = p.read().patches.associate { it.key to it.name }
+        assertEquals("BPS11", p.get(now.getValue(p.follow("same.bps"))).readText())
+        assertEquals("BPS12", p.get(now.getValue(p.follow("G/same.bps"))).readText())
+        p.followed() // the caller has the new keys: a new file at an old place is not the moved one
+        assertEquals("same.bps", p.follow("same.bps"))
+    }
+
     @Test fun patchesInTheAppMoveIn() {
         val app = tmp.newFolder("app")
         val old = PatchStore.forGame(app, game)

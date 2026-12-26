@@ -244,6 +244,7 @@ private fun Home(c: Controller) {
                     if (!r.valid && r.patches.isEmpty()) Warning("This does not appear to be a clean, official ROM. You can still randomize it, but you may have problems.")
                     PickButton(if (s.ticked.isEmpty()) "None" else s.ticked.joinToString(" + "), { page = PATCHES }, Modifier.fillMaxWidth(),
                         idle, heading = PATCHES)
+                    if (s.patchesFolderLost) Warning(PATCHES_LOST)
                     if (patchesPending) Text(if (s.ticked.isEmpty()) "Taking the patches off." else "Checking what can be randomized.")
                     else if (r.patches.isNotEmpty()) {
                         PatchedNote(r)
