@@ -49,6 +49,7 @@ Joshua: too many steps; selecting patches should be enough and the app should kn
 - `UiState.ticked` holds the ticks; `Home` calls `setPatches` when the Patches page is left with other ticks than the open game has. A failed try puts the ticks back to what the game has, so it is not repeated. The game stays on screen while it is patched again.
 - `PatchedNote` on the game's page: every option, a recognised hack's parts, or cannot be randomized (with "Save without randomizing").
 - `HackTransplant.recognise` replaces `forCode`: game code, the SHA-256 of the hack's title screen (`demo/title/titledemo.narc`) and the same number of entries in every part. Checked on Renegade Platinum 1.3.0 made from the 4997 ROM: that file is the same with the classic, shiny rate and speed-up add-ons, and different in plain Platinum. The hack's readme says the 3541 patch gives the same ROM (NOT VERIFIED here).
+- Phone test 2026-12-26 on the unfolded inner screen (test build from 73e8fde): menus, layout, Renegade patching, drag, rotation and randomizing passed. NOT VERIFIED: folding while the app is open, playing the saved game.
 
 ## 1.3.0 patch groups — status (2026-12-08)
 Joshua asked for patch groups (e.g. Renegade Platinum's patches, other Platinum hacks), picking and ordering patches before applying, and, for a transfer hack, only the options that carry over.
