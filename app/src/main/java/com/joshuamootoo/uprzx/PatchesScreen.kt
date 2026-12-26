@@ -3,6 +3,7 @@
  * and the patched game can be saved without randomizing (Joshua's choice).
  * 1.3.0: patches sorted into groups shown as drop-downs like the option categories, and a list to tick patches into
  * and put in order before applying them. Patches are reordered by holding and dragging (Joshua).
+ * 1.4.0: no "Apply": the ticked patches are used when the page is left (Joshua).
  * Part of "UPR ZX for Android (unofficial)", GPLv3, built on "Universal Pokemon Randomizer ZX"
  * by Dabomstew, Ajarmar and contributors.
  */
@@ -49,8 +50,9 @@ internal fun sizeText(bytes: Long): String = when {
     else -> "$bytes bytes"
 }
 
+/** Stands for "No group" and for an import: not a name a patch or group can have. */
 private const val SEP = "\n"
-/** Keys of the rows that can be dragged: the list to apply, and the patches of a group. */
+/** Keys of the rows that can be dragged: the patches to use, and the patches of a group. */
 private const val DRAFT = "draft:"
 private const val PATCH = "patch:"
 
@@ -58,11 +60,9 @@ private const val PATCH = "patch:"
 internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Modifier, home: () -> Unit) {
     val rom = s.rom ?: return
     val applied = rom.patches
-    // The list being put together: starts as what is applied, and starts again whenever that changes.
-    var draftText by rememberSaveable(applied.joinToString(SEP)) { mutableStateOf(applied.joinToString(SEP)) }
-    val known = s.patchList.map { it.name }.toSet()
-    val draft = draftText.split(SEP).filter { it.isNotEmpty() && it in known }
-    fun setDraft(list: List<String>) { draftText = list.joinToString(SEP) }
+    /** The patches ticked, in order. Leaving the page uses them (see Home). */
+    val draft = s.ticked
+    fun setDraft(list: List<String>) = c.tickPatches(list)
     /**
      * Ticking a patch adds it to the list in its group's order: just before the first listed patch of the same group
      * that comes after it there, otherwise at the end (1.3.0, Joshua: groups hold a hack's patches in order).
@@ -120,14 +120,14 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
         if (keys.first().startsWith(DRAFT)) setDraft(keys.map { it.removePrefix(DRAFT) })
         else c.arrangePatches(keys.map { it.removePrefix(PATCH) })
     }
-    LaunchedEffect(s.patchList, draftText) { drag.settled = null }
+    LaunchedEffect(s.patchList, draft) { drag.settled = null }
     LaunchedEffect(openGroup) {
         // The group opened goes to the top of the screen, as the option categories do (Joshua). Rows before it:
-        // the game, the "Patches to apply" title, its rows and buttons, the library card, then one row per closed group.
+        // the "Patches to use" title, its rows, the library card, then one row per closed group.
         val at = sections.indexOfFirst { (it.first ?: SEP) == openGroup }
         if (opened && at >= 0) {
             withFrameNanos { }
-            listState.animateScrollToItem(4 + draft.size + at + if (s.unsortedPatches.isEmpty()) 0 else 1)
+            listState.animateScrollToItem(2 + draft.size + at + if (s.unsortedPatches.isEmpty()) 0 else 1)
         }
     }
 
@@ -140,25 +140,6 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                 onDrag = { change, amount -> if (drag.key != null) { change.consume(); drag.drag(amount.y) } },
                 onDragEnd = { drag.end() }, onDragCancel = { drag.end() })
         }, listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item(key = "game") {
-                Section(GameNames.shown(rom.name).title) {
-                    Text(when {
-                        applied.isEmpty() -> "No patch: the game is used as it is."
-                        applied.size == 1 -> "Patched with ${applied[0]}."
-                        else -> "Patched with, in this order: " + applied.joinToString(", then ") + "."
-                    })
-                    if (applied.isNotEmpty()) {
-                        if (rom.hack != null) HackNote(rom.hack)
-                        else Warning(if (!rom.randomizable) "The randomizer cannot read this patched game, so it cannot be randomized. " +
-                            "You can still save it patched." else
-                            "The randomizer was made for the original games. A ROM hack may fail to randomize, or come out broken in places.")
-                        Button({ c.savePatched() }, Modifier.fillMaxWidth(), enabled = idle && s.folderName != null && draft == applied) {
-                            Text("Save the patched game")
-                        }
-                        Text("Saves it to your output folder without randomizing it.", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
             if (s.unsortedPatches.isNotEmpty()) item(key = "unsorted") {
                 Section("Patches from an older version") {
                     Text("Patches now belong to a game, like saved settings. These were never used with a game, so the app " +
@@ -172,10 +153,11 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
             }
             item(key = "draftTitle") {
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Patches to apply", style = MaterialTheme.typography.titleMedium)
-                    Text(if (draft.isEmpty()) "Tick patches below to add them here."
+                    Text("Patches to use on " + GameNames.shown(rom.name).title, style = MaterialTheme.typography.titleMedium)
+                    Text(if (draft.isEmpty()) "None yet. Tick patches below to add them here."
                         else "Applied from top to bottom: the hack's main patch first, then its add-ons. Hold a patch and drag it " +
-                            "to change the order. Only the first one is checked against the ROM.",
+                            "to change the order. Only the first one is checked against the ROM. When you go back, the app patches a copy " +
+                            "and shows what can be randomized.",
                         style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -184,17 +166,6 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                 val name = k.removePrefix(DRAFT)
                 DraftRow(i + 1, name, drag, k, Modifier.dragged(drag, k)) { setDraft(draft - name) }
             }
-            item(key = "draftButtons") {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button({ c.setPatches(draft) }, Modifier.weight(1f), enabled = idle && draft != applied) {
-                            Text(if (draft.isEmpty()) "Remove all patches" else "Apply")
-                        }
-                        OutlinedButton({ setDraft(applied) }, Modifier.weight(1f), enabled = draft != applied) { Text("Undo changes") }
-                    }
-                    if (draft != applied && draft.isNotEmpty()) Text("Not applied yet.", style = MaterialTheme.typography.bodySmall)
-                }
-            }
             item(key = "library") {
                 Section("Patches for " + GameNames.shown(rom.name).title) {
                     Button({ import.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Import patch files") }
@@ -202,7 +173,7 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                     Text("IPS, UPS, BPS and xdelta patches. You can pick several files at once. Most need a clean, unmodified ROM: " +
                         "the hack's readme says which version.", style = MaterialTheme.typography.bodySmall)
                     Text("Hold a patch and drag it to sort a group, for example in the order the hack's readme applies them. " +
-                        "Ticked patches go into Patches to apply in that order.", style = MaterialTheme.typography.bodySmall)
+                        "Ticked patches are used in that order.", style = MaterialTheme.typography.bodySmall)
                     if (s.patchList.isEmpty()) Text("No patches yet.")
                     Text("Each game has its own patches and groups, like saved settings. They are kept in the app and are deleted " +
                         "if you uninstall it.", style = MaterialTheme.typography.bodySmall)
@@ -315,7 +286,7 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
     }
     deleting?.let { name ->
         AlertDialog({ deleting = null }, title = { Text("Delete $name?") },
-            text = { Text("It is removed from the app. A game open with it stays patched until you close it.") },
+            text = { Text("It is removed from the app, and from this game if it is patched with it.") },
             confirmButton = { TextButton({ deleting = null; c.deletePatch(name) }) { Text("Delete") } },
             dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } })
     }
@@ -326,7 +297,7 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
 }
 
 
-/** A row of Patches to apply: its place, its name, and a button to take it out. */
+/** A row of Patches to use: its place, its name, and a button to take it out. */
 @Composable
 private fun DraftRow(number: Int, name: String, drag: Reorder, key: String, modifier: Modifier, remove: () -> Unit) {
     val held = drag.key == key
@@ -356,7 +327,7 @@ private fun PatchRow(p: PatchStore.Entry, ticked: Boolean, applied: Boolean, idl
             Checkbox(ticked, tick)
             Column(Modifier.weight(1f).padding(vertical = 8.dp, horizontal = 4.dp)) {
                 Text(p.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(if (applied) "Applied" else null, p.format?.label ?: "Unknown", sizeText(p.size)).joinToString(" · "),
+                Text(listOfNotNull(if (applied) "In use" else null, p.format?.label ?: "Unknown", sizeText(p.size)).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             TextButton(more, enabled = idle, modifier = Modifier.semantics { contentDescription = "More for ${p.name}" }) {

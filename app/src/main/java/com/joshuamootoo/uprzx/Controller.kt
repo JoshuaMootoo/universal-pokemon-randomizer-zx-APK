@@ -57,7 +57,8 @@ data class RomUi(
     val hack: HackUi? = null,
 )
 
-data class HackUi(val method: String, val parts: List<String>, val notCarried: String)
+/** A recognised hack: what can be randomized in it ([parts]) and what stays as the hack has it ([notCarried]). */
+data class HackUi(val name: String, val parts: List<String>, val notCarried: List<String>)
 
 data class ResultUi(
     val romName: String, val logName: String?, val folder: String, val seed: Long, val checkValue: String?,
@@ -100,6 +101,11 @@ data class UiState(
     val patchGroups: List<String> = emptyList(),
     /** Patches from 1.2.0 not linked to a game yet (1.3.0). */
     val unsortedPatches: List<String> = emptyList(),
+    /**
+     * The patches ticked on the Patches page, in order (1.4.0). The same as the open game's, except between ticking and
+     * leaving the page, when they are used.
+     */
+    val ticked: List<String> = emptyList(),
     /** A file ready for Android's share sheet; the screen opens it and calls shareOpened. */
     val share: Uri? = null,
     val options: List<OptionModel.Section> = emptyList(),
@@ -173,6 +179,8 @@ class Controller(private val app: Application) {
     private var hackTarget: File? = null
     private var hackProfile: HackTransplant.Profile? = null
     private var hackBase: Map<String, ByteArray>? = null
+    /** The options from before a patched game that cannot be randomized was opened: it has none, but they come back without it. */
+    private var keptSettings: String? = null
     private var loaded: LoadedRom? = null
     private var model: OptionModel? = null
     /** The settings on screen came from this game's saved list, so they are not carried over to another ROM. */
@@ -576,7 +584,10 @@ class Controller(private val app: Application) {
         hackTarget = null
         hackProfile = null
         hackBase = null
-        _state.update { it.copy(rom = null, warnings = emptyList(), result = null, options = emptyList(), limit = null) }
+        keptSettings = carry?.settings
+        // With other patches it is still the same game, so it stays on screen meanwhile.
+        _state.update { if (carry != null) it.copy(result = null)
+            else it.copy(rom = null, warnings = emptyList(), result = null, options = emptyList(), limit = null) }
         model = null
         if (carry != null) {
             fromList = carry.fromList
@@ -586,7 +597,7 @@ class Controller(private val app: Application) {
             fromList = false
             _state.update { it.copy(settingsName = null) }
         }
-        _state.update { it.copy(saved = emptyList()) }
+        if (carry == null) _state.update { it.copy(saved = emptyList()) }
         romDir.listFiles()?.forEach { it.delete() }
         val size = try {
             resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
@@ -622,7 +633,8 @@ class Controller(private val app: Application) {
                     file.delete()
                     file = patched
                 } else {
-                    val profile = HackTransplant.forCode(String(header, 0x0C, 4, Charsets.ISO_8859_1))
+                    stage("Checking what can be randomized")
+                    val profile = HackTransplant.recognise(file, patched)
                     if (profile == null) {
                         file.delete()
                         keepUnreadable(patched, uri, display, original, patches, ctr)
@@ -633,7 +645,7 @@ class Controller(private val app: Application) {
                     hackBase = HackTransplant.read(profile, file)
                     hackProfile = profile
                     hackTarget = patched
-                    hack = HackUi(profile.method, profile.parts.map { it.label }, profile.notCarried)
+                    hack = HackUi(profile.name, profile.parts.map { it.label }, profile.notCarried)
                 }
             }
             stage("Reading the ROM")
@@ -669,7 +681,7 @@ class Controller(private val app: Application) {
             publish(changed = carry?.changed ?: false)
             patches.forEach { patchStore.setGame(it, i.name) }
             _state.update { it.copy(rom = RomUi(display, i.name, i.code, i.generation, i.supportLevel, i.valid, mascot, i.is3DS, i.gameUpdateVersion, patches,
-                    hack = hack),
+                    hack = hack), ticked = patches,
                 warnings = carry?.warnings ?: emptyList(), settingsName = if (carry != null) carry.settingsName else it.settingsName,
                 patchList = patchStore.list(), patchGroups = patchStore.groups(), unsortedPatches = PatchStore.unsorted(patchRoot)) }
         } catch (t: Throwable) {
@@ -716,7 +728,7 @@ class Controller(private val app: Application) {
         romFile = file
         romUri = uri
         patches.forEach { patchStore.setGame(it, name) }
-        _state.update { it.copy(rom = RomUi(display, name, "", id?.generation ?: 0, "", false, null, ctr, null, patches, randomizable = false),
+        _state.update { it.copy(rom = RomUi(display, name, "", id?.generation ?: 0, "", false, null, ctr, null, patches, randomizable = false), ticked = patches,
             options = emptyList(), limit = null, warnings = emptyList(), saved = emptyList(), patchList = patchStore.list(), patchGroups = patchStore.groups(), unsortedPatches = PatchStore.unsorted(patchRoot)) }
     }
 
@@ -746,21 +758,31 @@ class Controller(private val app: Application) {
         }
     }
 
-    /** Opens the same game again with these patches, in this order, keeping the options. On failure the game stays as it was. */
-    fun setPatches(patches: List<String>) = submit("Applying the patch", "The patch could not be applied.") {
+    /** Only ticks: they are used when the Patches page is left (setPatches). */
+    fun tickPatches(patches: List<String>) = _state.update { it.copy(ticked = patches) }
+
+    /**
+     * Opens the same game again with these patches, in this order, keeping the options. This is also the check of what can
+     * be randomized: only patching and reading the game tells. On failure the game stays as it was.
+     */
+    fun setPatches(patches: List<String>) = submit("Patching the game", "The patch could not be applied.") {
         val uri = romUri ?: throw AppException("Choose a ROM first.")
         val before = _state.value.rom?.patches ?: emptyList()
         if (patches == before) return@submit
         val s = _state.value
-        val carry = Carry(model?.settings()?.toString(), s.settingsName, s.optionsChanged, fromList, importPending, s.warnings)
+        val carry = Carry(model?.settings()?.toString() ?: keptSettings, s.settingsName, s.optionsChanged, fromList, importPending, s.warnings)
         try {
             openRom(uri, patches, carry)
         } catch (t: Throwable) {
             try {
                 openRom(uri, before, carry)
             } catch (_: Throwable) { // the ROM itself is gone or unreadable: the first error says more
+                if (romFile == null) unload()
             }
             throw t
+        } finally {
+            // Always what the game has now, so patches that failed are not tried again by themselves.
+            _state.update { it.copy(ticked = it.rom?.patches ?: emptyList()) }
         }
     }
 
@@ -780,6 +802,7 @@ class Controller(private val app: Application) {
     fun importPatches(uris: List<Uri>, group: String?) = submit("Adding the patches", "The patches could not be added.") {
         val added = mutableListOf<String>()
         val skipped = mutableListOf<String>()
+        var single: String? = null // the only file picked, now or already in the app
         val temp = File(outDir, "import.patch")
         try {
             for (uri in uris) {
@@ -796,16 +819,20 @@ class Controller(private val app: Application) {
                 val there = patchStore.find(temp)
                 if (there != null) {
                     if (group != null) patchStore.setGroup(there, group)
+                    if (uris.size == 1) single = there
                     skipped += "$display (already in the app as \"$there\")"
                     continue
                 }
                 added += patchStore.add(PatchStore.nameFor(display), temp, group)
+                if (uris.size == 1) single = added.last()
             }
         } finally {
             temp.delete()
             refreshPatches()
         }
-        if (added.isEmpty() && skipped.size == 1 && uris.size == 1) throw AppException("Not added: ${skipped.single()}.")
+        // A patch imported on its own is wanted now. With others already ticked it may be an alternative, so that is left alone.
+        single?.let { p -> _state.update { if (it.ticked.isEmpty()) it.copy(ticked = listOf(p)) else it } }
+        if (single == null && skipped.size == 1 && uris.size == 1) throw AppException("Not added: ${skipped.single()}.")
         _state.update { it.copy(notice = listOfNotNull(
             if (added.isEmpty()) null else "Added ${added.size} " + (if (added.size == 1) "patch" else "patches") +
                 (if (group != null) " to $group" else "") + ": " + added.joinToString(", ") + ".",
@@ -842,13 +869,15 @@ class Controller(private val app: Application) {
     fun renamePatch(from: String, to: String) = submit("Renaming", "The patch could not be renamed.") {
         val name = patchStore.rename(from, to)
         refreshPatches()
-        _state.update { s -> s.copy(rom = s.rom?.copy(patches = s.rom.patches.map { if (it == from) name else it })) }
+        _state.update { s -> s.copy(rom = s.rom?.copy(patches = s.rom.patches.map { if (it == from) name else it }),
+            ticked = s.ticked.map { if (it == from) name else it }) }
     }
 
-    /** Removes it from the app. A game already open with it stays patched until it is closed. */
+    /** Removes it from the app. A game open with it is patched again without it when the Patches page is left. */
     fun deletePatch(name: String) = submit("Deleting", "The patch could not be deleted.") {
         patchStore.delete(name)
         refreshPatches()
+        _state.update { it.copy(ticked = it.ticked - name) }
     }
 
     fun exportPatch(name: String, uri: Uri) = submit("Exporting", "The patch could not be exported.") {
@@ -1187,7 +1216,7 @@ class Controller(private val app: Application) {
                     try {
                         val parts = HackTransplant.apply(hackProfile!!, hackBase!!, randomized, target, out)
                         if (parts.isEmpty()) throw AppException("None of the chosen options can be carried into the patched game. Only these " +
-                            "can: " + ui.hack!!.parts.joinToString(", ").lowercase() + ".")
+                            "can: " + listed(ui.hack!!.parts) + ".")
                         carried = parts
                         out
                     } catch (t: Throwable) {
@@ -1215,7 +1244,7 @@ class Controller(private val app: Application) {
                 r.romKey?.takeIf { batch == null }?.let(Uri::parse))
             preset = null
             _state.update { it.copy(result = result, preset = null,
-                notice = carried?.let { c -> "Copied into the patched game: " + c.joinToString(", ").lowercase() + ". Everything else is as the hack has it." }) }
+                notice = carried?.let { c -> "Copied into the patched game: " + listed(c) + ". Everything else is as the hack has it." }) }
         } catch (t: Throwable) {
             marker.delete() // RomJob already removed its partial files
             val e = describe("Randomizing failed.", t, usedSeed, settingsString)
@@ -1238,11 +1267,12 @@ class Controller(private val app: Application) {
         hackTarget = null
         hackProfile = null
         hackBase = null
+        keptSettings = null
         romDir.listFiles()?.forEach { it.delete() }
         settingsFile.delete()
         fromList = false
         importPending = false
-        _state.update { it.copy(rom = null, options = emptyList(), limit = null, saved = emptyList(), settingsName = null,
+        _state.update { it.copy(rom = null, ticked = emptyList(), options = emptyList(), limit = null, saved = emptyList(), settingsName = null,
             optionsChanged = false, warnings = emptyList()) }
     }
 

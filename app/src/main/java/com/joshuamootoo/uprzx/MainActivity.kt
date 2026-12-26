@@ -61,8 +61,8 @@ private fun Home(c: Controller) {
     var seedText by rememberSaveable { mutableStateOf("") }
     /** 0 Settings, 1 Options, 2 Seed. */
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    /** Open option category, or -1; kept here so it survives switching to Settings or Seed. */
-    var category by rememberSaveable { mutableIntStateOf(-1) }
+    /** Open option category, or -1; kept here so it survives switching to Settings or Seed. Closed for a recognised hack, whose list is shorter. */
+    var category by rememberSaveable(s.rom?.hack?.name) { mutableIntStateOf(-1) }
     /** The games list and an open game each keep their own place, so going back to the list lands where it was (Joshua). */
     val onList = s.rom == null && s.romsFolderName != null
     val listScroll = rememberScrollState()
@@ -102,6 +102,12 @@ private fun Home(c: Controller) {
         shownResult = result
         gameScroll.animateScrollTo(0) // the Saved box is at the top of the page
     }
+    /** The same for a notice, which is also at the top: "Save without randomizing" is further down. */
+    var shownNotice by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(s.notice) {
+        if (s.notice != null && s.notice != shownNotice && s.rom != null) gameScroll.animateScrollTo(0)
+        shownNotice = s.notice
+    }
     val scope = rememberCoroutineScope()
     var askNotifications by rememberSaveable { mutableStateOf(true) }
     val seed = Names.parseSeed(seedText)
@@ -131,6 +137,10 @@ private fun Home(c: Controller) {
     if (s.options.isEmpty() && idle && page !in APP_PAGES && !(page == PATCHES && s.rom != null)) page = ""
     val canRandomize = s.rom?.randomizable == true
     BackHandler(page.isNotEmpty()) { page = parentOf(page) }
+
+    // No separate "Apply" (Joshua, 1.4.0): leaving the Patches page patches the game and shows what can be randomized.
+    val patchesPending = s.rom != null && s.ticked != s.rom?.patches
+    LaunchedEffect(page, idle, patchesPending) { if (page != PATCHES && idle && patchesPending) c.setPatches(s.ticked) }
     val savePreset = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { if (it != null) c.savePreset(it) }
 
     // The pages behind the cog are not about this game.
@@ -223,14 +233,16 @@ private fun Home(c: Controller) {
                             }
                         }
                     }
-                    if (!r.randomizable) Warning("The randomizer cannot read this patched game, so it cannot be randomized. You can " +
-                        "still save it patched, under Patches.")
-                    else if (r.hack != null) HackNote(r.hack)
-                    else if (r.patches.isNotEmpty()) Warning("Patched. The randomizer was made for the original games, so a ROM hack may fail " +
-                        "to randomize, or come out broken in places.")
-                    else if (!r.valid) Warning("This does not appear to be a clean, official ROM. You can still randomize it, but you may have problems.")
-                    PickButton(if (r.patches.isEmpty()) "None" else r.patches.joinToString(" + "), { page = PATCHES }, Modifier.fillMaxWidth(),
+                    if (!r.valid && r.patches.isEmpty()) Warning("This does not appear to be a clean, official ROM. You can still randomize it, but you may have problems.")
+                    PickButton(if (s.ticked.isEmpty()) "None" else s.ticked.joinToString(" + "), { page = PATCHES }, Modifier.fillMaxWidth(),
                         idle, heading = PATCHES)
+                    if (patchesPending) Text(if (s.ticked.isEmpty()) "Taking the patches off." else "Checking what can be randomized.")
+                    else if (r.patches.isNotEmpty()) {
+                        PatchedNote(r)
+                        OutlinedButton({ c.savePatched() }, Modifier.fillMaxWidth(), enabled = idle && s.folderName != null) {
+                            Text("Save without randomizing")
+                        }
+                    }
                     if (r.is3DS && r.randomizable) {
                         Text("Game update: " + (r.updateVersion ?: "none"))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -341,7 +353,9 @@ private fun Home(c: Controller) {
                 s.folderName == null -> "Choose an output folder first."
                 else -> "What will you do?"
             })
-            if (offerRandomize) ActionButton(
+            if (page == PATCHES && patchesPending) ActionButton({ page = "" }, Modifier.fillMaxWidth(), enabled = idle) {
+                Text(when (s.ticked.size) { 0 -> "Use no patches"; 1 -> "Use this patch"; else -> "Use these ${s.ticked.size} patches" })
+            } else if (offerRandomize) ActionButton(
                 onClick = {
                     if (Build.VERSION.SDK_INT >= 33 && askNotifications) {
                         askNotifications = false
@@ -349,7 +363,7 @@ private fun Home(c: Controller) {
                     } else start()
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = idle && canRandomize && s.folderName != null && (s.batch.enabled || s.preset != null || seed is Names.SeedInput.Ok) &&
+                enabled = idle && canRandomize && !patchesPending && s.folderName != null && (s.batch.enabled || s.preset != null || seed is Names.SeedInput.Ok) &&
                     s.preset?.ready != false,
             ) { Text(if (s.batch.enabled && s.preset == null) "Randomize and save ${s.batch.count} games" else "Randomize and save") }
         }
@@ -385,11 +399,26 @@ private fun Home(c: Controller) {
 @Composable
 internal fun Warning(text: String) = Text(text, color = MaterialTheme.colorScheme.error)
 
-/** A hack the randomizer cannot read, randomized by its guide's method (1.2.0). */
+/** Labels in the middle of a sentence: "Gift and static Pokemon", "TMs" becomes "gift and static Pokemon, TMs". */
+internal fun listed(labels: List<String>) =
+    labels.joinToString(", ") { if (it.length > 1 && it[1].isUpperCase()) it else it.replaceFirstChar(Char::lowercase) }
+
+/** What can and cannot be randomized in the open patched game (1.4.0, Joshua: the app should know, so the user need not). */
 @Composable
-internal fun HackNote(h: HackUi) {
-    Warning("The randomizer cannot read this patched game directly, so it uses ${h.method}: your options are applied to the " +
-        "original game, then the parts you randomized are copied into the patched game.")
-    Text("Copied over: " + h.parts.joinToString(", ").lowercase() + ". Not copied: ${h.notCarried}. Anything you leave " +
-        "unchanged keeps the hack's version. The options pages only show the options that can be copied over.", style = MaterialTheme.typography.bodySmall)
+internal fun PatchedNote(r: RomUi) {
+    val small = MaterialTheme.typography.bodySmall
+    if (!r.randomizable) {
+        Text("Cannot be randomized", style = MaterialTheme.typography.titleSmall)
+        Warning("The randomizer cannot read this patched game, and it is not a hack the app knows another way for. You can still " +
+            "save it patched.")
+    } else if (r.hack != null) {
+        Text("Recognised: ${r.hack.name}", style = MaterialTheme.typography.titleSmall)
+        Text("Can be randomized: " + listed(r.hack.parts) + ".")
+        Text("Stays as the hack has it: " + listed(r.hack.notCarried) + ".")
+        Text("The Options tab only shows what can be randomized. Anything you leave unchanged also keeps the hack's version.", style = small)
+    } else {
+        Text("Can be randomized", style = MaterialTheme.typography.titleSmall)
+        Text("The randomizer can read this patched game, so every option for " + GameNames.shown(r.name).title + " is available.")
+        Warning("It was made for the original games, so a hack that changes a lot may still fail or come out broken in places.")
+    }
 }

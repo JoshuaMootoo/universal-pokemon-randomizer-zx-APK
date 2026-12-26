@@ -44,6 +44,12 @@ Joshua asked for an app that looks like the Pokemon games' own menus, and chose 
 - "Back to my games" returns to the same place in the list (Joshua, 25 Dec): the list and an open game have separate scroll states in `Home`. If the list's size changed meanwhile (turned, unfolded, other files), it goes to the heading of that game's generation.
 - No file in `src/` changed.
 
+## 1.4.0 patching as part of randomizing — status (2026-12-26)
+Joshua: too many steps; selecting patches should be enough and the app should know what can be randomized.
+- `UiState.ticked` holds the ticks; `Home` calls `setPatches` when the Patches page is left with other ticks than the open game has. A failed try puts the ticks back to what the game has, so it is not repeated. The game stays on screen while it is patched again.
+- `PatchedNote` on the game's page: every option, a recognised hack's parts, or cannot be randomized (with "Save without randomizing").
+- `HackTransplant.recognise` replaces `forCode`: game code, the SHA-256 of the hack's title screen (`demo/title/titledemo.narc`) and the same number of entries in every part. Checked on Renegade Platinum 1.3.0 made from the 4997 ROM: that file is the same with the classic, shiny rate and speed-up add-ons, and different in plain Platinum. The hack's readme says the 3541 patch gives the same ROM (NOT VERIFIED here).
+
 ## 1.3.0 patch groups — status (2026-12-08)
 Joshua asked for patch groups (e.g. Renegade Platinum's patches, other Platinum hacks), picking and ordering patches before applying, and, for a transfer hack, only the options that carry over.
 - Patches are per game (Joshua, like saved settings): `PatchStore.forGame(root, game)`, game = the unpatched ROM identified by `RomCatalog`; `migrate` moves 1.2.0 top-level patches to their `.game` or a group-mate's; patches with no known game stay at the top level and the Patches page asks ("They are for <game>").
