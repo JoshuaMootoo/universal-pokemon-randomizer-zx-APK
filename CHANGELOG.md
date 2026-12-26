@@ -12,6 +12,11 @@ All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its ow
 - NEW: Squarer buttons with rounded corners on the screens before a game is open.
 - CHANGE: "Back to my games" returns to the same place in the list. If the list looks different by then, for example because the phone was turned, it goes to that game's generation.
 - CHANGE: After saving, the page moves up to the "Saved" box.
+- CHANGE: Patching and randomizing is one flow. Tick the patches and go back: there is no "Apply" any more. The app patches a copy, checks it, and "Randomize and save" makes the one finished game.
+- NEW: The game's page says what can and cannot be randomized as soon as patches are chosen.
+- NEW: A patch imported on its own is ticked straight away.
+- CHANGE: "Save the patched game" is now "Save without randomizing", on the game's page.
+- FIX: Renegade Platinum is recognised itself. Before, any hack of US Platinum that the randomizer cannot read got Renegade Platinum's method, which could break the game. Such a hack can now only be saved patched.
 
 ## 1.3.0 (2026-12-08)
 

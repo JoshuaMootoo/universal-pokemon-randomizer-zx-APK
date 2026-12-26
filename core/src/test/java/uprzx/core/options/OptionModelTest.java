@@ -91,7 +91,7 @@ class OptionModelTest {
     void aHackShowsOnlyTheOptionsItsMethodCarriesOver() {
         OptionModel m = new OptionModel(rom(4, false));
         List<String> titles = new ArrayList<>();
-        for (OptionModel.Section s : m.snapshot(uprzx.core.HackTransplant.PLATINUM.optionHeadings))
+        for (OptionModel.Section s : m.snapshot(uprzx.core.HackTransplant.RENEGADE_PLATINUM.optionHeadings))
             for (OptionModel.Group g : s.groups) titles.add(g.title);
         assertTrue(titles.containsAll(Arrays.asList("Pokemon Base Statistics", "Pokemon Evolutions", "Starter Pokemon",
                 "In-Game Trades", "Move Data", "Pokemon Movesets", "Wild Pokemon")), titles.toString());
