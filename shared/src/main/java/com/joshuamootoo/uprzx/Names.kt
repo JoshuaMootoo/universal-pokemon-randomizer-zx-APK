@@ -89,12 +89,15 @@ object Names {
 
     /** "No space left on device", anywhere in the chain of causes. */
     fun isOutOfSpace(t: Throwable): Boolean =
-        generateSequence(t) { it.cause }.take(20).any { it.message?.contains("ENOSPC") == true || it.message?.contains("No space left") == true }
+        generateSequence(t) { it.cause }.take(20).any { it.message?.contains("ENOSPC") == true || it.message?.contains("No space left") == true ||
+            it.message?.contains("not enough space on the disk") == true } // Windows, in English
 
     /** Error reports never contain file paths (BUILD_SPEC 6.5). */
     fun scrubPaths(text: String): String = text
         .replace(Regex("content://\\S+"), "<uri>")
         .replace(Regex("(?<![\\w<])/(?:data|storage|sdcard|mnt)/\\S*"), "<path>")
+        // Windows: C:\\Users\\name\\... may hold spaces, so everything after it on the line goes too.
+        .replace(Regex("(?<![A-Za-z])[A-Za-z]:[\\\\/][^\\r\\n]*|\\\\\\\\[A-Za-z0-9][^\\r\\n]*"), "<path>")
 
     /** Desktop messages can be Swing HTML. */
     fun plain(bundleText: String): String = bundleText

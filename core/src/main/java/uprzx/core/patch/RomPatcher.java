@@ -69,18 +69,43 @@ public final class RomPatcher {
             long size = ic.size();
             if (size > MAX_SIZE) throw tooBig();
             ByteBuffer src = size == 0 ? ByteBuffer.allocate(0) : ic.map(FileChannel.MapMode.READ_ONLY, 0, size);
-            long targetSize = check(f, patch, src, checkRom);
-            try (RandomAccessFile o = new RandomAccessFile(out, "rw"); FileChannel oc = o.getChannel()) {
-                o.setLength(0); // the unwritten parts of the new size read as zero, as the formats expect
-                o.setLength(targetSize);
-                ByteBuffer dst = targetSize == 0 ? ByteBuffer.allocate(0) : oc.map(FileChannel.MapMode.READ_WRITE, 0, targetSize);
-                applyChecked(f, patch, src, dst, checkRom);
-                if (dst instanceof MappedByteBuffer) ((MappedByteBuffer) dst).force();
+            try {
+                long targetSize = check(f, patch, src, checkRom);
+                try (RandomAccessFile o = new RandomAccessFile(out, "rw"); FileChannel oc = o.getChannel()) {
+                    o.setLength(0); // the unwritten parts of the new size read as zero, as the formats expect
+                    o.setLength(targetSize);
+                    ByteBuffer dst = targetSize == 0 ? ByteBuffer.allocate(0) : oc.map(FileChannel.MapMode.READ_WRITE, 0, targetSize);
+                    try {
+                        applyChecked(f, patch, src, dst, checkRom);
+                        if (dst instanceof MappedByteBuffer) ((MappedByteBuffer) dst).force();
+                    } finally {
+                        unmap(dst);
+                    }
+                }
+            } finally {
+                unmap(src);
             }
             ok = true;
             return f;
         } finally {
             if (!ok) deleteUnmapped(out);
+        }
+    }
+
+    /**
+     * Lets go of a mapped file straight away. Windows keeps a mapped file from being deleted or written again, so without
+     * this the same game could not be patched twice. On a PC's Java only; Android has no such method and no such problem.
+     * The buffer must not be used afterwards.
+     */
+    private static void unmap(ByteBuffer b) {
+        if (!(b instanceof MappedByteBuffer)) return;
+        try {
+            Class<?> unsafe = Class.forName("sun.misc.Unsafe");
+            java.lang.reflect.Field one = unsafe.getDeclaredField("theUnsafe");
+            one.setAccessible(true);
+            unsafe.getMethod("invokeCleaner", ByteBuffer.class).invoke(one.get(null), b);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            // unmapped when the buffer is garbage collected
         }
     }
 

@@ -205,7 +205,7 @@ class FolderPatches(private val root: PatchNode, private val game: String, priva
             for (n in folder.children()) {
                 if (n.isDir) empty(n, "$path${n.name}/")
                 else {
-                    if (n.size > PatchStore.MAX_SIZE) throw IOException("${n.name} in it is too large to move. Move it with your phone's file explorer first")
+                    if (n.size > PatchStore.MAX_SIZE) throw IOException("${n.name} in it is too large to move. Move it with ${Words.EXPLORER} first")
                     move(n, path + n.name, s.dir, "")
                 }
             }

@@ -4,6 +4,10 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
+## Unreleased
+
+- NEW: A Windows version, with the same menus, options, saved settings, patches and results as the Android app. It needs no Java. The sections of a page are next to each other in a wide window, and buttons are smaller than on a phone.
+
 ## 1.5.0 (2026-12-27)
 
 - NEW: A patches folder. Choose a folder in App settings or on a game's Patches page, and the app makes an empty folder in it for each game in your ROMs folder. Put patch files in a game's folder with your phone's file explorer and they show up in the app.

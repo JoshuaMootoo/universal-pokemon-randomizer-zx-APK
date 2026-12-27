@@ -5,17 +5,13 @@
  */
 package com.joshuamootoo.uprzx
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 const val SAVED = "Saved settings"
@@ -27,9 +23,10 @@ internal fun SavedSettingsPage(s: UiState, c: Controller, idle: Boolean, modifie
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var exporting by rememberSaveable { mutableStateOf<String?>(null) }
     var pasted by rememberSaveable { mutableStateOf("") }
-    val context = LocalContext.current
+    val copy = rememberCopy()
+    val pc = LocalPc.current
     var saving by rememberSaveable { mutableStateOf(false) }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+    val export = rememberSaveFile { uri ->
         val name = exporting
         exporting = null
         if (uri != null && name != null) c.exportSaved(name, uri)
@@ -37,33 +34,35 @@ internal fun SavedSettingsPage(s: UiState, c: Controller, idle: Boolean, modifie
 
     Column(modifier) {
         PageTitle(SAVED, home)
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item {
+        ScrollList(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Tiles(340.dp) {
                 Section(s.rom?.name?.let { GameNames.shown(it).title } ?: "") {
-                    Button({ saving = true }, Modifier.fillMaxWidth(), enabled = idle) { Text("Save the current options") }
-                    Button(import, Modifier.fillMaxWidth(), enabled = idle) { Text("Import a settings file") }
+                    Buttons {
+                        Button({ saving = true }, Modifier.across(), enabled = idle) { Text("Save the current options") }
+                        Button(import, Modifier.across(), enabled = idle) { Text("Import a settings file") }
+                    }
                     if (s.saved.isEmpty()) Text("Nothing is saved for this game yet.")
-                    Text("These settings are kept in the app and are deleted if you uninstall it. Export the ones you want to keep.",
+                    Text(Words.SETTINGS_KEPT,
                         style = MaterialTheme.typography.bodySmall)
                 }
-            }
-            item {
                 Section("Settings string") {
-                    Text("The same text the PC version gives for \"Get/Load Settings String\".", style = MaterialTheme.typography.bodySmall)
-                    Button({ c.settingsString { copyText(context, "Settings string", it) } }, Modifier.fillMaxWidth(), enabled = idle) {
+                    Text("The same text ${Words.ORIGINAL} gives for \"Get/Load Settings String\".", style = MaterialTheme.typography.bodySmall)
+                    Button({ c.settingsString { copy("Settings string", it) } }, Modifier.across(), enabled = idle) {
                         Text("Copy the current options as text")
                     }
                     OutlinedTextField(pasted, { pasted = it }, Modifier.fillMaxWidth(), enabled = idle, label = { Text("Paste a settings string") }, maxLines = 4)
-                    Button({ c.loadSettingsString(pasted); home() }, Modifier.fillMaxWidth(), enabled = idle && pasted.isNotBlank()) { Text("Load this string") }
+                    Button({ c.loadSettingsString(pasted); home() }, Modifier.across(), enabled = idle && pasted.isNotBlank()) { Text("Load this string") }
                 }
-            }
-            items(s.saved, key = { it }) { name ->
+            } } }
+            val row: @Composable (String) -> Unit = { name ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PickButton(name, { c.loadSaved(name); home() }, Modifier.weight(1f), idle,
-                        if (name == s.settingsName && !s.optionsChanged) "Loaded" else "Tap to load")
+                        if (name == s.settingsName && !s.optionsChanged) "Loaded" else "${Words.TAP} to load")
                     OutlinedButton({ managing = name }, enabled = idle) { Text("More") }
                 }
             }
+            if (pc) item { Grid(330.dp) { s.saved.forEach { row(it) } } }
+            else items(s.saved, key = { it }) { row(it) }
         }
     }
 
@@ -72,12 +71,12 @@ internal fun SavedSettingsPage(s: UiState, c: Controller, idle: Boolean, modifie
             confirmButton = { TextButton({ managing = null }) { Text("Cancel") } },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PickButton("Share", { managing = null; c.shareSaved(name) }, Modifier.fillMaxWidth())
+                    if (Words.CAN_SHARE) PickButton("Share", { managing = null; c.shareSaved(name) }, Modifier.across())
                     PickButton("Export to a file", {
-                        managing = null; exporting = name; export.launch(SettingsStore.exportName(name))
-                    }, Modifier.fillMaxWidth())
-                    PickButton("Rename", { managing = null; renaming = name }, Modifier.fillMaxWidth())
-                    PickButton("Delete", { managing = null; deleting = name }, Modifier.fillMaxWidth())
+                        managing = null; exporting = name; export(SettingsStore.exportName(name))
+                    }, Modifier.across())
+                    PickButton("Rename", { managing = null; renaming = name }, Modifier.across())
+                    PickButton("Delete", { managing = null; deleting = name }, Modifier.across())
                 }
             })
     }
@@ -91,13 +90,6 @@ internal fun SavedSettingsPage(s: UiState, c: Controller, idle: Boolean, modifie
             blocked = true, { renaming = null }) { renaming = null; c.renameSaved(name, it) }
     }
     if (saving) SaveDialog(s, { saving = false }) { saving = false; c.saveToList(it) }
-}
-
-internal fun copyText(context: android.content.Context, label: String, text: String) {
-    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-    clipboard.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
-    // Android 13 and newer show their own message.
-    if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show()
 }
 
 /** Also used from the home screen. */

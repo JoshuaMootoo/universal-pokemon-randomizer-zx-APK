@@ -291,7 +291,7 @@ object RomJob {
         } catch (e: Exception) {
             throw AppException("The saved file could not be read back, so it was not kept.", e)
         }
-        if (actual != expected) throw AppException("The saved file does not match what was written, so it was not kept. The phone " +
+        if (actual != expected) throw AppException("The saved file does not match what was written, so it was not kept. The ${Words.DEVICE} " +
             "or the chosen folder may be full.")
     }
 

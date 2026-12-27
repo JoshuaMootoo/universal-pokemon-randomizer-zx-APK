@@ -10,15 +10,12 @@
  */
 package com.joshuamootoo.uprzx
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -44,7 +41,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 const val PATCHES = "Patches"
-internal const val PATCHES_LOST = "Your patches folder cannot be found. It may have been moved or deleted, or be on a card that is not in the phone. Choose it again."
+internal const val PATCHES_LOST = "Your patches folder cannot be found. ${Words.LOST_WHY} Choose it again."
 internal const val PATCHES_FOLDER_HELP = "Not chosen. Choose a folder and the app makes an empty folder in it for each of your games. Put patches in " +
     "a game's folder, and make folders in there to use as groups."
 
@@ -96,11 +93,11 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
     var openGroup by rememberSaveable { mutableStateOf<String?>(null) }
     var opened by remember { mutableStateOf(false) } // scroll only after a tap, not when coming back to the page
     /** Files picked to import, waiting for a group. */
-    var importing by remember { mutableStateOf<List<android.net.Uri>?>(null) }
-    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
+    var importing by remember { mutableStateOf<List<FileRef>?>(null) }
+    val import = rememberOpenFiles {
         if (it.isNotEmpty()) { if (s.patchGroups.isEmpty()) c.importPatches(it, null) else importing = it }
     }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+    val export = rememberSaveFile { uri ->
         val name = exporting
         exporting = null
         if (uri != null && name != null) c.exportPatch(name, uri)
@@ -140,18 +137,18 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
 
     Column(modifier) {
         PageTitle(PATCHES, home)
-        LazyColumn(Modifier.weight(1f).pointerInput(Unit) {
+        ScrollList(Modifier.weight(1f), Modifier.pointerInput(Unit) {
             // Hold anywhere on a patch, then drag it.
             detectDragGesturesAfterLongPress(
                 onDragStart = { if (drag.start(it.y)) haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
                 onDrag = { change, amount -> if (drag.key != null) { change.consume(); drag.drag(amount.y) } },
                 onDragEnd = { drag.end() }, onDragCancel = { drag.end() })
-        }, listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        }, listState, narrow = true, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (s.unsortedPatches.isNotEmpty()) item(key = "unsorted") {
                 Section("Patches from an older version") {
                     Text("Patches now belong to a game, like saved settings. These were never used with a game, so the app " +
                         "does not know which one they are for: " + s.unsortedPatches.joinToString(", ") + ".")
-                    Button({ c.adoptOldPatches() }, Modifier.fillMaxWidth(), enabled = idle) {
+                    Button({ c.adoptOldPatches() }, Modifier.across(), enabled = idle) {
                         Text("They are for " + GameNames.shown(rom.name).title)
                     }
                     Text("Otherwise open their game and choose this there. Until then they are not shown in any game.",
@@ -175,8 +172,10 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
             }
             item(key = "library") {
                 Section("Patches for " + GameNames.shown(rom.name).title) {
-                    Button({ import.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Import patch files") }
-                    OutlinedButton({ naming = "" }, Modifier.fillMaxWidth(), enabled = idle) { Text("New group") }
+                    Buttons {
+                        Button(import, Modifier.across(), enabled = idle) { Text("Import patch files") }
+                        OutlinedButton({ naming = "" }, Modifier.across(), enabled = idle) { Text("New group") }
+                    }
                     if (inFolder) Text("From the folder ${s.patchesFolderName}/${s.gameFolderName}. You can also add patches " +
                         "there with a file explorer. Each folder in it is a group.")
                     Text("IPS, UPS, BPS and xdelta patches. You can pick several files at once. Most need a clean, unmodified ROM: " +
@@ -185,12 +184,13 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                         "Ticked patches are used in that order.", style = MaterialTheme.typography.bodySmall)
                     if (s.patchList.isEmpty()) Text("No patches yet.")
                     if (!inFolder) {
-                        Text("Each game has its own patches and groups, like saved settings. They are kept in the app and are deleted " +
-                            "if you uninstall it.", style = MaterialTheme.typography.bodySmall)
+                        Text("Each game has its own patches and groups, like saved settings. " + Words.PATCHES_KEPT, style = MaterialTheme.typography.bodySmall)
                         if (s.patchesFolderLost) Warning(PATCHES_LOST)
-                        Text("They can also be in a folder of your phone, with a folder for each game and its groups.")
-                        OutlinedButton(useDefault, Modifier.fillMaxWidth(), enabled = idle) { Text("Use ${DefaultFolder.PATCHES.shown}") }
-                        OutlinedButton(chooseFolder, Modifier.fillMaxWidth(), enabled = idle) { Text("Choose another folder") }
+                        Text("They can also be in a folder on your ${Words.DEVICE}, with a folder for each game and its groups.")
+                        Buttons {
+                            OutlinedButton(useDefault, Modifier.across(), enabled = idle) { Text("Use ${DefaultFolder.PATCHES.shown}") }
+                            OutlinedButton(chooseFolder, Modifier.across(), enabled = idle) { Text("Choose another folder") }
+                        }
                     }
                 }
             }
@@ -206,7 +206,7 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                 val open = key == openGroup
                 item(key = "group:$key") {
                     PickButton(group ?: "No group", { opened = true; openGroup = if (open) null else key },
-                        Modifier.fillMaxWidth().semantics { stateDescription = if (open) "Open" else "Closed" },
+                        Modifier.across().semantics { stateDescription = if (open) "Open" else "Closed" },
                         heading = if (entries.size == 1) "1 patch" else "${entries.size} patches", arrow = if (open) "▲" else "▼")
                 }
                 if (open) {
@@ -232,9 +232,9 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Put it in a group?")
-                    s.patchGroups.forEach { g -> PickButton(g, { importing = null; c.importPatches(uris, g) }, Modifier.fillMaxWidth()) }
-                    PickButton("New group", { naming = SEP }, Modifier.fillMaxWidth())
-                    PickButton("No group", { importing = null; c.importPatches(uris, null) }, Modifier.fillMaxWidth())
+                    s.patchGroups.forEach { g -> PickButton(g, { importing = null; c.importPatches(uris, g) }, Modifier.across()) }
+                    PickButton("New group", { naming = SEP }, Modifier.across())
+                    PickButton("No group", { importing = null; c.importPatches(uris, null) }, Modifier.across())
                 }
             })
     }
@@ -243,13 +243,13 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
             confirmButton = { TextButton({ managing = null }) { Text("Cancel") } },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PickButton("Move to a group", { managing = null; moving = name }, Modifier.fillMaxWidth())
-                    PickButton("Share", { managing = null; c.sharePatch(name) }, Modifier.fillMaxWidth())
+                    PickButton("Move to a group", { managing = null; moving = name }, Modifier.across())
+                    if (Words.CAN_SHARE) PickButton("Share", { managing = null; c.sharePatch(name) }, Modifier.across())
                     PickButton("Export to a file", {
-                        managing = null; exporting = name; export.launch(c.patchExportName(name))
-                    }, Modifier.fillMaxWidth())
-                    PickButton("Rename", { managing = null; renaming = name }, Modifier.fillMaxWidth())
-                    PickButton("Delete", { managing = null; deleting = name }, Modifier.fillMaxWidth())
+                        managing = null; exporting = name; export(c.patchExportName(name))
+                    }, Modifier.across())
+                    PickButton("Rename", { managing = null; renaming = name }, Modifier.across())
+                    PickButton("Delete", { managing = null; deleting = name }, Modifier.across())
                 }
             })
     }
@@ -260,10 +260,10 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     s.patchGroups.forEach { g ->
-                        PickButton(g, { moving = null; c.movePatch(name, g) }, Modifier.fillMaxWidth(), enabled = g != now)
+                        PickButton(g, { moving = null; c.movePatch(name, g) }, Modifier.across(), enabled = g != now)
                     }
-                    PickButton("New group", { naming = name; moving = null }, Modifier.fillMaxWidth())
-                    PickButton("No group", { moving = null; c.movePatch(name, null) }, Modifier.fillMaxWidth(), enabled = now != null)
+                    PickButton("New group", { naming = name; moving = null }, Modifier.across())
+                    PickButton("No group", { moving = null; c.movePatch(name, null) }, Modifier.across(), enabled = now != null)
                 }
             })
     }
@@ -272,8 +272,8 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
             confirmButton = { TextButton({ groupMenu = null }) { Text("Cancel") } },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PickButton("Rename", { groupMenu = null; renamingGroup = g }, Modifier.fillMaxWidth())
-                    PickButton("Delete", { groupMenu = null; deletingGroup = g }, Modifier.fillMaxWidth())
+                    PickButton("Rename", { groupMenu = null; renamingGroup = g }, Modifier.across())
+                    PickButton("Delete", { groupMenu = null; deletingGroup = g }, Modifier.across())
                 }
             })
     }

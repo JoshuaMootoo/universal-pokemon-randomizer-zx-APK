@@ -43,9 +43,9 @@ internal fun OptionsPage(page: String, s: UiState, c: Controller, idle: Boolean,
         else s.options.firstOrNull { it.title == page }?.groups.orEmpty().map { it.title to it }
     Column(modifier) {
         PageTitle(page) { go("") }
-        if (page == SEARCH) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        if (page == SEARCH) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = LocalSide.current),
             singleLine = true, label = { Text("Type part of an option's name") })
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ScrollPage(Modifier.weight(1f)) {
             if (page == SEARCH && query.isNotBlank() && groups.isEmpty()) Text("No option found for this game.")
             OptionGroups(groups, s, c, idle)
         }
@@ -66,11 +66,24 @@ internal fun OptionCategories(s: UiState, c: Controller, idle: Boolean, category
             headers[category]?.let(scrollTo)
         }
     }
-    PickButton("Search options", search, Modifier.fillMaxWidth())
+    if (LocalPc.current) {
+        // Every category stays in sight, with one open under them.
+        val shown = category.coerceIn(0, s.options.lastIndex)
+        Grid(if (LocalMenu.current.style == MenuStyle.GAME_BOY) 260.dp else 200.dp) { // its letters are wide
+            s.options.forEachIndexed { n, o ->
+                PickButton(o.title, { choose(n) }, Modifier.fillMaxWidth().semantics { stateDescription = if (n == shown) "Open" else "Closed" },
+                    arrow = if (n == shown) "▲" else "▼")
+            }
+            PickButton("Search options", search, Modifier.fillMaxWidth())
+        }
+        key(shown) { OptionGroups(s.options[shown].groups.map { it.title to it }, s, c, idle) }
+        return
+    }
+    PickButton("Search options", search, Modifier.across())
     s.options.forEachIndexed { n, o ->
         val open = n == category
         PickButton(o.title, { opened = true; choose(if (open) -1 else n) },
-            Modifier.fillMaxWidth().onGloballyPositioned { headers[n] = it }.semantics { stateDescription = if (open) "Open" else "Closed" }, arrow = if (open) "▲" else "▼")
+            Modifier.across().onGloballyPositioned { headers[n] = it }.semantics { stateDescription = if (open) "Open" else "Closed" }, arrow = if (open) "▲" else "▼")
         if (open) OptionGroups(o.groups.map { it.title to it }, s, c, idle)
     }
 }
@@ -81,16 +94,16 @@ private fun OptionGroups(groups: List<Pair<String, OptionModel.Group>>, s: UiSta
     var tip by remember { mutableStateOf<Option?>(null) }
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
     var limiting by rememberSaveable { mutableStateOf(false) }
-    groups.forEach { (title, g) ->
+    Tiles(360.dp) { groups.forEach { (title, g) ->
         key(title + g.options.first().id) {
             Section(title) {
                 g.options.forEach { o ->
                     OptionRow(o, idle, c, { tip = o }, { picking = o.id })
-                    if (o.id == "limitPokemonCheckBox") PickButton("Choose generations", { limiting = true }, Modifier.fillMaxWidth(), idle && s.limit?.on == true)
+                    if (o.id == "limitPokemonCheckBox") PickButton("Choose generations", { limiting = true }, Modifier.across(), idle && s.limit?.on == true)
                 }
             }
         }
-    }
+    } }
 
     tip?.let { o ->
         AlertDialog({ tip = null }, title = { Text(o.label) }, confirmButton = { TextButton({ tip = null }) { Text("OK") } },
@@ -107,12 +120,12 @@ private fun OptionRow(o: Option, idle: Boolean, c: Controller, showTip: () -> Un
     val on = idle && o.enabled
     Row(Modifier.fillMaxWidth().padding(start = if (o.indented) 24.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
         when (o.kind) {
-            Kind.CHECK -> Row(Modifier.weight(1f).heightIn(min = 48.dp)
+            Kind.CHECK -> Row(Modifier.weight(1f).heightIn(min = rowHeight())
                 .toggleable(o.selected, enabled = on, role = Role.Checkbox) { c.tapOption(o.id) }, verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(o.selected, null, enabled = on)
                 Label(o.label, on)
             }
-            Kind.RADIO -> Row(Modifier.weight(1f).heightIn(min = 48.dp)
+            Kind.RADIO -> Row(Modifier.weight(1f).heightIn(min = rowHeight())
                 .selectable(o.selected, enabled = on, role = Role.RadioButton) { c.tapOption(o.id) }, verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(o.selected, null, enabled = on)
                 Label(o.label, on)
@@ -125,9 +138,9 @@ private fun OptionRow(o: Option, idle: Boolean, c: Controller, showTip: () -> Un
                 OutlinedButton({ c.setOption(o.id, o.value + 1) }, Modifier.semantics { contentDescription = "More, ${o.label}" }, enabled = on && o.value < o.max) { Text("+") }
                 Spacer(Modifier.weight(1f))
             }
-            Kind.CHOICE -> PickButton(o.choices.getOrElse(o.value) { "-" }, pick, Modifier.weight(1f), on, o.label, "▼")
+            Kind.CHOICE -> PickButton(o.choices.getOrElse(o.value) { "-" }, pick, Modifier.weight(1f), on, o.label, "▼", fill = true)
         }
-        if (o.tooltip.isNotBlank()) TextButton(showTip, Modifier.semantics { contentDescription = "About ${o.label}" }) { Text("?") }
+        if (o.tooltip.isNotBlank()) TextButton(showTip, (if (LocalPc.current) Modifier.height(rowHeight()) else Modifier).semantics { contentDescription = "About ${o.label}" }) { Text("?") }
     }
 }
 
@@ -152,7 +165,7 @@ private fun ChoiceDialog(o: Option, close: () -> Unit, choose: (Int) -> Unit) {
     AlertDialog(close, title = { Text(o.label) }, confirmButton = { TextButton(close) { Text("Cancel") } }, text = {
         LazyColumn(state = list) {
             itemsIndexed(o.choices) { i, name ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { choose(i) }, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = rowHeight()).clickable { choose(i) }, verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(i == o.value, null)
                     Label(name, true)
                 }
@@ -185,7 +198,7 @@ private fun LimitDialog(limit: LimitUi, close: () -> Unit, ok: (Int) -> Unit) {
 
 @Composable
 private fun Tick(label: String, on: Boolean, enabled: Boolean, toggle: () -> Unit) =
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, enabled = enabled, role = Role.Checkbox) { toggle() },
+    Row(Modifier.fillMaxWidth().heightIn(min = rowHeight()).toggleable(on, enabled = enabled, role = Role.Checkbox) { toggle() },
         verticalAlignment = Alignment.CenterVertically) {
         Checkbox(on, null, enabled = enabled)
         Label(label, enabled)
