@@ -188,24 +188,27 @@ internal fun LicencePage(page: String, modifier: Modifier, back: () -> Unit) = C
     }
 }
 
-/** First start: the one thing the app needs before it can save anything (Joshua's request). Changed later in App settings. */
+/** First start: the app's own folders with one OK (Joshua, 1.5.0), or folders the user chooses. Changed later in App settings. */
 @Composable
-internal fun WelcomePage(s: UiState, idle: Boolean, modifier: Modifier, choose: () -> Unit, chooseRoms: () -> Unit, done: () -> Unit) = Column(modifier) {
+internal fun WelcomePage(s: UiState, idle: Boolean, modifier: Modifier, setUp: () -> Unit, choose: () -> Unit, chooseRoms: () -> Unit, done: () -> Unit) = Column(modifier) {
     HeaderBar("Welcome to UPR ZX for Android (unofficial)") {}
     ScrollPage {
-        Section("Where should your randomized games go?") {
-            Text("Choose a folder, or make a new one. The app saves every game and log there.")
-            Text("The app can read and change everything in the folder you choose, so use one that is just for this. You can change it " +
-                "later in App settings, behind the cog.", style = MaterialTheme.typography.bodySmall)
-            s.folderName?.let { Text("Chosen: $it", style = MaterialTheme.typography.titleSmall) }
-            Button(choose, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = idle) { Text(if (s.folderName == null) "Choose folder" else "Change folder") }
+        Section("Set up your folders") {
+            Text("The app makes a $DEFAULT_HOME folder in your phone's Documents, with a place for everything:")
+            Text("${DefaultFolder.ROMS.folder}: put your games here.\n${DefaultFolder.OUTPUT.folder}: randomized games are saved here.\n" +
+                "${DefaultFolder.PATCHES.folder}: ROM patches, with a folder for each game.")
+            Text("Android then shows the folder and asks if the app may use it. Tap \"Use this folder\", then \"Allow\".")
+            Button(setUp, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = idle) { Text("Set up the $DEFAULT_HOME folder") }
         }
-        Section("Where are your games? (optional)") {
-            Text("Choose the folder with your ROMs, and the app lists your games, so you can open one with a tap. The app only reads it.")
+        Section("Or choose your own") {
+            Text("Your games, if you already have a folder with them. The app only reads it.")
             s.romsFolderName?.let { Text("Chosen: $it", style = MaterialTheme.typography.titleSmall) }
-            Button(chooseRoms, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = idle) { Text(if (s.romsFolderName == null) "Choose ROMs folder" else "Change ROMs folder") }
+            OutlinedButton(chooseRoms, Modifier.fillMaxWidth(), enabled = idle) { Text(if (s.romsFolderName == null) "Choose ROMs folder" else "Change ROMs folder") }
+            Text("Where randomized games are saved. The app can change everything in that folder, so use one that is just for this.")
+            OutlinedButton(choose, Modifier.fillMaxWidth(), enabled = idle) { Text("Choose output folder") }
+            Text("You can change every folder later in App settings, behind the cog.", style = MaterialTheme.typography.bodySmall)
         }
-        Button(done, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(if (s.folderName == null) "Skip for now" else "Continue") }
+        Button(done, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Skip for now") }
         Text("You need your own games. No ROMs are included, and the app never goes online.", style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -214,7 +217,8 @@ internal fun WelcomePage(s: UiState, idle: Boolean, modifier: Modifier, choose: 
 @Composable
 internal fun GamesList(s: UiState, c: Controller, idle: Boolean, headings: MutableMap<Int, LayoutCoordinates>) = Section("Your games") {
     Text("In ${s.romsFolderName}", style = MaterialTheme.typography.bodySmall)
-    if (s.library.isEmpty() && !s.libraryScanning) Text("No games found in this folder.")
+    if (s.library.isEmpty() && !s.libraryScanning) Text("No games here yet. Copy your games into ${s.romsFolderName} with your " +
+        "phone's file explorer, then come back.")
     // Grouped by generation (Joshua), in release order; files that are not games last.
     s.library.groupBy { it.game?.generation }.forEach { (gen, games) ->
         Text(if (gen == null) "Not recognised" else "Generation $gen",

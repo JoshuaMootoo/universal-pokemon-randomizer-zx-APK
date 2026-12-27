@@ -52,8 +52,12 @@ internal fun NavigationBarIcons(onFooter: Boolean) {
 
 @Composable
 internal fun AppSettingsPage(s: UiState, c: Controller, idle: Boolean, modifier: Modifier, home: () -> Unit,
-                             chooseFolder: () -> Unit, chooseRoms: () -> Unit, choosePatches: () -> Unit, go: (String) -> Unit) {
+                             chooseFolder: () -> Unit, chooseRoms: () -> Unit, choosePatches: () -> Unit, useDefault: (DefaultFolder) -> Unit, go: (String) -> Unit) {
     val phoneDark = isSystemInDarkTheme()
+    /** Back to the app's own folder, unless it is the one in use. */
+    val defaultButton: @Composable (DefaultFolder, String?) -> Unit = { d, now ->
+        if (now != d.shown) OutlinedButton({ useDefault(d) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Use ${d.shown}") }
+    }
     Column(modifier) {
         PageTitle(APP_SETTINGS, home)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -63,6 +67,9 @@ internal fun AppSettingsPage(s: UiState, c: Controller, idle: Boolean, modifier:
                     Button(chooseFolder, Modifier.fillMaxWidth(), enabled = idle) {
                         Text(if (s.folderName == null) "Choose folder" else "Change folder")
                     }
+                    defaultButton(DefaultFolder.OUTPUT, s.folderName)
+                    Text("$DEFAULT_HOME is a folder the app makes in Documents. Changing a folder does not move the files in the old one.",
+                        style = MaterialTheme.typography.bodySmall)
                 }
             }
             item {
@@ -71,6 +78,7 @@ internal fun AppSettingsPage(s: UiState, c: Controller, idle: Boolean, modifier:
                     Button(chooseRoms, Modifier.fillMaxWidth(), enabled = idle) {
                         Text(if (s.romsFolderName == null) "Choose ROMs folder" else "Change ROMs folder")
                     }
+                    defaultButton(DefaultFolder.ROMS, s.romsFolderName)
                     if (s.romsFolderName != null) OutlinedButton({ c.forgetRomsFolder() }, enabled = idle) { Text("Stop listing my games") }
                 }
             }
@@ -80,6 +88,7 @@ internal fun AppSettingsPage(s: UiState, c: Controller, idle: Boolean, modifier:
                     Button(choosePatches, Modifier.fillMaxWidth(), enabled = idle) {
                         Text(if (s.patchesFolderName == null) "Choose patches folder" else "Change patches folder")
                     }
+                    defaultButton(DefaultFolder.PATCHES, s.patchesFolderName)
                     if (s.patchesFolderName != null || s.patchesFolderLost) {
                         OutlinedButton({ c.forgetPatchesFolder() }, enabled = idle) { Text("Stop using this folder") }
                         Text("The patches in it stay there. The app only lists them while the folder is chosen.",

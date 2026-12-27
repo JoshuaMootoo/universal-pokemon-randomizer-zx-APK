@@ -14,6 +14,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.StatFs
+import android.provider.DocumentsContract
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -143,6 +144,13 @@ data class UiState(
     val canStop: Boolean = false, val stopping: Boolean = false,
 )
 
+/** The folders the app can make for you (1.5.0, Joshua): Documents/UPRZX with one for each use. Each can be changed. */
+const val DEFAULT_HOME = "UPRZX"
+enum class DefaultFolder(val folder: String) {
+    ROMS("Roms"), OUTPUT("Output"), PATCHES("Patches");
+    val shown get() = "$DEFAULT_HOME/$folder"
+}
+
 private const val SEPARATE_FOLDERS = "The ROMs folder and the patches folder must be different folders, because the app never changes " +
     "anything in your ROMs folder. You can make a new folder for patches in Android's folder picker."
 
@@ -242,8 +250,12 @@ class Controller(private val app: Application) {
 
     private fun restoreRomsFolder(): String? {
         val uri = romsUri() ?: return null
-        if (resolver.persistedUriPermissions.none { it.uri == uri && it.isReadPermission }) return null
-        return Saf.displayName(resolver, Saf.folderDocument(uri))
+        if (!held(uri, write = false)) return null
+        return Saf.folderName(resolver, uri)
+    }
+
+    private fun held(folder: Uri, write: Boolean) = Saf.grant(folder).let { g ->
+        resolver.persistedUriPermissions.any { it.uri == g && if (write) it.isWritePermission else it.isReadPermission }
     }
 
     /** Listing a folder and reading the start of each file, on its own thread so the randomizer is never kept waiting. */
@@ -275,12 +287,17 @@ class Controller(private val app: Application) {
     }
 
     fun chooseRomsFolder(uri: Uri) = submit("Opening the folder", "That folder could not be used.") {
-        if (uri == patchesUri()) throw AppException(SEPARATE_FOLDERS)
+        if (Saf.same(uri, patchesUri())) throw AppException(SEPARATE_FOLDERS)
         resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        useRomsFolder(uri)
+    }
+
+    private fun useRomsFolder(uri: Uri) {
+        if (Saf.same(uri, patchesUri())) throw AppException(SEPARATE_FOLDERS)
         val old = romsUri()
         prefs.edit().putString("romsFolder", uri.toString()).apply()
         release(old)
-        _state.update { it.copy(romsFolderName = Saf.displayName(resolver, Saf.folderDocument(uri)) ?: "Chosen folder") }
+        _state.update { it.copy(romsFolderName = Saf.folderName(resolver, uri) ?: "Chosen folder") }
         libraryCache.delete()
         scanLibrary()
     }
@@ -295,11 +312,63 @@ class Controller(private val app: Application) {
 
     /** Gives back the access to a folder no longer chosen, except what it is still needed for: one folder can have two uses. */
     private fun release(old: Uri?) {
-        if (old == null || old == folderUri() || old == patchesUri()) return
-        val held = resolver.persistedUriPermissions.firstOrNull { it.uri == old } ?: return
+        val grant = Saf.grant(old ?: return)
+        fun uses(folder: Uri?) = folder != null && Saf.grant(folder) == grant
+        if (uses(folderUri()) || uses(patchesUri())) return
+        val held = resolver.persistedUriPermissions.firstOrNull { it.uri == grant } ?: return
         val flags = (if (held.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0) or
-            (if (held.isReadPermission && old != romsUri()) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0)
-        if (flags != 0) try { resolver.releasePersistableUriPermission(old, flags) } catch (_: SecurityException) { }
+            (if (held.isReadPermission && !uses(romsUri())) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0)
+        if (flags != 0) try { resolver.releasePersistableUriPermission(grant, flags) } catch (_: SecurityException) { }
+    }
+
+    // --- Documents/UPRZX (1.5.0, Joshua): the app makes the folders, and Android asks the user to allow it once. ---
+
+    /** The UPRZX folder, if the app may still write in it. */
+    private fun homeUri(): Uri? = prefs.getString("home", null)?.let { Uri.parse(it) }
+        ?.takeIf { held(it, write = true) && Saf.displayName(resolver, Saf.folderDocument(it)) != null }
+
+    fun hasHome(): Boolean = homeUri() != null
+
+    /**
+     * Where Android's folder picker should open: in Documents/UPRZX, made here, so the user only has to allow it. Android 11
+     * and later let an app make a folder in Documents, but not read what others put in it. Before that it opens at Documents,
+     * and the folder is made after the user's OK.
+     */
+    fun homeHint(): Uri {
+        val documents = android.os.Environment.DIRECTORY_DOCUMENTS
+        @Suppress("DEPRECATION")
+        val home = File(android.os.Environment.getExternalStoragePublicDirectory(documents), DEFAULT_HOME)
+        val made = try { home.mkdirs() || home.isDirectory } catch (_: SecurityException) { false }
+        return DocumentsContract.buildDocumentUri("com.android.externalstorage.documents",
+            "primary:$documents" + if (made) "/$DEFAULT_HOME" else "")
+    }
+
+    /**
+     * Makes and uses the default folders in [which]. [picked]: what the user allowed just now, UPRZX itself or the folder to
+     * make it in; null when UPRZX is in use already. Nothing is moved out of folders used before, except patches in the app.
+     */
+    fun useDefaults(picked: Uri?, which: Set<DefaultFolder>) = submit("Setting up your folders", "The folders could not be set up.") {
+        if (picked != null) resolver.takePersistableUriPermission(picked,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        val made = try {
+            val start = picked ?: homeUri() ?: throw AppException("The $DEFAULT_HOME folder cannot be found. Try again to make a new one.")
+            val top = SafNode.root(resolver, start)
+            fun folder(parent: PatchNode, name: String) =
+                (parent.children().firstOrNull { it.isDir && it.name.equals(name, true) } ?: parent.createDir(name)) as SafNode
+            val home = if (Saf.displayName(resolver, Saf.folderDocument(start)).equals(DEFAULT_HOME, true)) top else folder(top, DEFAULT_HOME)
+            prefs.edit().putString("home", home.uri.toString()).apply()
+            which.associateWith { folder(home, it.folder).uri }
+        } catch (t: Throwable) {
+            release(picked) // unless it was in use already
+            throw t
+        }
+        made[DefaultFolder.OUTPUT]?.let(::useOutputFolder)
+        val patches = made[DefaultFolder.PATCHES]?.let(::usePatchesFolder)
+        made[DefaultFolder.ROMS]?.let(::useRomsFolder) // last: the scan makes a patches folder for each game
+        _state.update { it.copy(notice = listOfNotNull(
+            if (DefaultFolder.ROMS in which) "Put your games in ${DefaultFolder.ROMS.shown}." else null,
+            if (DefaultFolder.OUTPUT in which) "Randomized games are saved in ${DefaultFolder.OUTPUT.shown}." else null,
+            patches).joinToString(" ")) }
     }
 
     // --- The patches folder (1.5.0, Joshua): a folder per game, whose folders are the patch groups. ---
@@ -308,8 +377,7 @@ class Controller(private val app: Application) {
 
     private fun restorePatchesFolder() {
         val uri = patchesUri() ?: return
-        val name = if (resolver.persistedUriPermissions.none { it.uri == uri && it.isWritePermission }) null
-            else Saf.displayName(resolver, Saf.folderDocument(uri))
+        val name = if (held(uri, write = true)) Saf.folderName(resolver, uri) else null
         _state.update { it.copy(patchesFolderName = name, patchesFolderLost = name == null) }
     }
 
@@ -344,8 +412,15 @@ class Controller(private val app: Application) {
     }
 
     fun choosePatchesFolder(uri: Uri) = submit("Preparing the patches folder", "That folder could not be used.") {
-        if (uri == romsUri()) throw AppException(SEPARATE_FOLDERS)
+        if (Saf.same(uri, romsUri())) throw AppException(SEPARATE_FOLDERS)
         resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        val text = usePatchesFolder(uri)
+        _state.update { it.copy(notice = text) }
+    }
+
+    /** Returns what to tell the user. */
+    private fun usePatchesFolder(uri: Uri): String {
+        if (Saf.same(uri, romsUri())) throw AppException(SEPARATE_FOLDERS)
         val root = SafNode.root(resolver, uri)
         val games = _state.value.library.mapNotNull { it.game?.name }.distinct()
         try {
@@ -357,7 +432,7 @@ class Controller(private val app: Application) {
         val old = patchesUri()
         prefs.edit().putString("patchesFolder", uri.toString()).apply()
         release(old)
-        val name = Saf.displayName(resolver, Saf.folderDocument(uri)) ?: "Chosen folder"
+        val name = Saf.folderName(resolver, uri) ?: "Chosen folder"
         // In use from here on, so patches moved before a failure are still seen.
         _state.update { it.copy(patchesFolderName = name, patchesFolderLost = false) }
         val moved = try {
@@ -366,10 +441,10 @@ class Controller(private val app: Application) {
         } finally {
             reopenPatches()
         }
-        _state.update { it.copy(notice = listOfNotNull("Your patches folder is $name.",
-            if (games.isEmpty()) "Each game gets a folder there when you open it." else "It has a folder for each of your games.",
+        return listOfNotNull("Your patches folder is $name.",
+            if (games.isEmpty()) "Each of your games gets a folder there." else "It has a folder for each of your games.",
             when (moved) { 0 -> null; 1 -> "The patch from the app was moved there."; else -> "The $moved patches from the app were moved there." })
-            .joinToString(" ")) }
+            .joinToString(" ")
     }
 
     /** The folder and everything in it stay as they are; the app keeps patches itself again. */
@@ -389,7 +464,17 @@ class Controller(private val app: Application) {
     }
 
     /**
-     * Files may have been added, moved or removed in a file explorer. Without a progress line, so that a file picked just
+     * Back in the app: files may have been added, moved or removed in a file explorer. An empty games list looks again, for
+     * games just copied into the new ROMs folder.
+     */
+    fun returned() {
+        rescanPatches()
+        val s = _state.value
+        if (s.rom == null && s.romsFolderName != null && s.library.isEmpty() && !s.libraryScanning) scanLibrary()
+    }
+
+    /**
+     * Reads the patches folder again. Without a progress line, so that a file picked just
      * now, which arrives at the same moment as the return to the app, is not turned away as "busy".
      */
     fun rescanPatches() {
@@ -420,8 +505,8 @@ class Controller(private val app: Application) {
 
     private fun restoreFolder(): String? {
         val uri = folderUri() ?: return null
-        if (resolver.persistedUriPermissions.none { it.uri == uri && it.isWritePermission }) return null
-        return Saf.displayName(resolver, Saf.folderDocument(uri)) // null if the folder was deleted: choose again
+        if (!held(uri, write = true)) return null
+        return Saf.folderName(resolver, uri) // null if the folder was deleted: choose again
     }
 
     /** Claims the engine for one task; false if something is already running. */
@@ -672,10 +757,14 @@ class Controller(private val app: Application) {
     fun chooseFolder(uri: Uri) = submit("Opening the folder", "That folder could not be used.") {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         resolver.takePersistableUriPermission(uri, flags)
+        useOutputFolder(uri)
+    }
+
+    private fun useOutputFolder(uri: Uri) {
         val old = folderUri()
         prefs.edit().putString("folder", uri.toString()).apply()
         release(old)
-        val name = Saf.displayName(resolver, Saf.folderDocument(uri)) ?: "Chosen folder"
+        val name = Saf.folderName(resolver, uri) ?: "Chosen folder"
         _state.update { it.copy(folderName = name) }
     }
 

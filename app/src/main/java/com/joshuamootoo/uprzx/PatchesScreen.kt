@@ -61,7 +61,7 @@ private const val DRAFT = "draft:"
 private const val PATCH = "patch:"
 
 @Composable
-internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Modifier, chooseFolder: () -> Unit, home: () -> Unit) {
+internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Modifier, chooseFolder: () -> Unit, useDefault: () -> Unit, home: () -> Unit) {
     val rom = s.rom ?: return
     val applied = rom.patches
     /** The patches ticked, in order. Leaving the page uses them (see Home). */
@@ -188,7 +188,9 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                         Text("Each game has its own patches and groups, like saved settings. They are kept in the app and are deleted " +
                             "if you uninstall it.", style = MaterialTheme.typography.bodySmall)
                         if (s.patchesFolderLost) Warning(PATCHES_LOST)
-                        OutlinedButton(chooseFolder, Modifier.fillMaxWidth(), enabled = idle) { Text("Keep patches in a folder instead") }
+                        Text("They can also be in a folder of your phone, with a folder for each game and its groups.")
+                        OutlinedButton(useDefault, Modifier.fillMaxWidth(), enabled = idle) { Text("Use ${DefaultFolder.PATCHES.shown}") }
+                        OutlinedButton(chooseFolder, Modifier.fillMaxWidth(), enabled = idle) { Text("Choose another folder") }
                     }
                 }
             }

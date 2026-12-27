@@ -53,10 +53,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Back from a file explorer, perhaps: the patches folder may have changed. */
+    /** Back from a file explorer, perhaps: the folders may have changed. */
     override fun onStart() {
         super.onStart()
-        (application as UprzxApp).controller.rescanPatches()
+        (application as UprzxApp).controller.returned()
     }
 }
 
@@ -125,6 +125,19 @@ private fun Home(c: Controller) {
     val pickRomsFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) c.chooseRomsFolder(it) }
     val pickPatchesFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) c.choosePatchesFolder(it) }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) c.chooseFolder(it) }
+    /** The default folders to use once Android's picker comes back with an OK. */
+    var wanted by rememberSaveable { mutableStateOf("") }
+    val pickHome = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) c.useDefaults(uri, DefaultFolder.entries.filter { it.name in wanted.split(",") }.toSet())
+    }
+    fun setUp(vararg which: DefaultFolder) {
+        if (c.hasHome()) c.useDefaults(null, which.toSet())
+        else { wanted = which.joinToString(",") { it.name }; pickHome.launch(c.homeHint()) }
+    }
+    /** Folders the user chose stay as they are. */
+    fun setUpMissing() = setUp(*DefaultFolder.entries.filter {
+        when (it) { DefaultFolder.ROMS -> s.romsFolderName; DefaultFolder.OUTPUT -> s.folderName; DefaultFolder.PATCHES -> s.patchesFolderName } == null
+    }.toTypedArray())
     fun start() { if (s.batch.enabled || s.preset != null) c.startJob(context, null) else (Names.parseSeed(seedText) as? Names.SeedInput.Ok)?.let { c.startJob(context, it.seed) } }
     // The job runs whether or not notifications are allowed; without them only the progress line is missing.
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { start() }
@@ -159,15 +172,15 @@ private fun Home(c: Controller) {
     Column(Modifier.fillMaxSize().menuPage().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         val body = Modifier.weight(1f).consumeWindowInsets(belowPage)
         if (s.engineReady && !s.welcomed && s.folderName == null)
-            WelcomePage(s, idle, body, { pickFolder.launch(null) }, { pickRomsFolder.launch(null) }) { c.welcomeDone() }
+            WelcomePage(s, idle, body, { setUpMissing() }, { pickFolder.launch(null) }, { pickRomsFolder.launch(null) }) { c.welcomeDone() }
         else if (page == APP_SETTINGS) AppSettingsPage(s, c, idle, body, { page = "" }, { pickFolder.launch(null) }, { pickRomsFolder.launch(null) },
-            { pickPatchesFolder.launch(null) }) { page = it }
+            { pickPatchesFolder.launch(null) }, { setUp(it) }) { page = it }
         else if (page == NAMES) NamesPage(s, c, idle, body) { page = APP_SETTINGS }
         else if (page == BATCH) BatchPage(s, c, idle, body) { page = APP_SETTINGS }
         else if (page == ABOUT) AboutPage(c.version, body, { page = APP_SETTINGS }) { page = it }
         else if (page == LICENCE || page == THIRD_PARTY) LicencePage(page, body) { page = ABOUT }
         else if (page == PRESET) PresetPage(c, idle, body) { page = "" }
-        else if (page == PATCHES && s.rom != null) PatchesPage(s, c, idle, body, { pickPatchesFolder.launch(null) }) { page = "" }
+        else if (page == PATCHES && s.rom != null) PatchesPage(s, c, idle, body, { pickPatchesFolder.launch(null) }, { setUp(DefaultFolder.PATCHES) }) { page = "" }
         else if (page == SAVED && s.options.isNotEmpty()) SavedSettingsPage(s, c, idle, body,
             { pickSettings.launch(arrayOf("*/*")) }) { page = "" }
         else if (page.isNotEmpty() && s.options.isNotEmpty()) OptionsPage(page, s, c, idle, body) { page = it }
@@ -190,8 +203,9 @@ private fun Home(c: Controller) {
 
             // Skipped at the first start, or the folder was deleted: nothing can be saved without one.
             if (s.engineReady && s.folderName == null) Section("No output folder") {
-                Text("Choose where your randomized games are saved.")
-                Button({ pickFolder.launch(null) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Choose folder") }
+                Text("Your randomized games need a place to be saved.")
+                Button({ setUp(DefaultFolder.OUTPUT) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Use ${DefaultFolder.OUTPUT.shown}") }
+                OutlinedButton({ pickFolder.launch(null) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Choose another folder") }
             }
 
             s.result?.let { r ->
@@ -266,8 +280,10 @@ private fun Home(c: Controller) {
                 } else Button({ pickRom.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) {
                     Text(if (s.rom == null) "Choose ROM" else "Choose another ROM")
                 }
-                if (s.rom == null && s.romsFolderName == null) OutlinedButton({ pickRomsFolder.launch(null) }, enabled = idle) {
-                    Text("Choose your ROMs folder to list your games here")
+                if (s.rom == null && s.romsFolderName == null) {
+                    Text("To list your games here, keep them in one folder.")
+                    OutlinedButton({ setUp(DefaultFolder.ROMS) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Use ${DefaultFolder.ROMS.shown}") }
+                    OutlinedButton({ pickRomsFolder.launch(null) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Choose your ROMs folder") }
                 }
             }
 

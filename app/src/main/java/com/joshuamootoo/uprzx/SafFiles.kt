@@ -44,7 +44,7 @@ class SafDoc(private val resolver: ContentResolver, private val uri: Uri, overri
 }
 
 /** The patches folder and what is in it (1.5.0). */
-class SafNode private constructor(private val resolver: ContentResolver, private val uri: Uri, override val name: String,
+class SafNode private constructor(private val resolver: ContentResolver, val uri: Uri, override val name: String,
                                   override val isDir: Boolean, override val size: Long, override val modified: Long) : PatchNode {
     override val id: String get() = uri.toString()
 
@@ -100,8 +100,21 @@ class SafNode private constructor(private val resolver: ContentResolver, private
 }
 
 object Saf {
-    fun folderDocument(tree: Uri): Uri =
-        DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+    /** The folder's own document. A chosen folder is a tree the user picked, or a folder in such a tree (UPRZX/Roms, 1.5.0). */
+    fun folderDocument(folder: Uri): Uri = if (inTree(folder)) folder
+        else DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
+
+    private fun inTree(folder: Uri) = folder.pathSegments.let { it.size >= 4 && it[0] == "tree" && it[2] == "document" }
+
+    /** The tree the user gave access to, which is what Android remembers. */
+    fun grant(folder: Uri): Uri = DocumentsContract.buildTreeDocumentUri(folder.authority, DocumentsContract.getTreeDocumentId(folder))
+
+    fun same(a: Uri?, b: Uri?) = a != null && b != null && a.authority == b.authority &&
+        DocumentsContract.getDocumentId(folderDocument(a)) == DocumentsContract.getDocumentId(folderDocument(b))
+
+    /** Its name as shown, or null if it is gone. */
+    fun folderName(resolver: ContentResolver, folder: Uri): String? =
+        displayName(resolver, folderDocument(folder))?.let { if (inTree(folder)) "$DEFAULT_HOME/$it" else it }
 
     fun displayName(resolver: ContentResolver, uri: Uri): String? = try {
         resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {

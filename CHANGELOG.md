@@ -9,6 +9,7 @@ All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its ow
 - NEW: A patches folder. Choose a folder in App settings or on a game's Patches page, and the app makes an empty folder in it for each game in your ROMs folder. Put patch files in a game's folder with your phone's file explorer and they show up in the app.
 - NEW: Patch groups are folders. Make a folder inside a game's folder to make a group, or make the group in the app and the folder appears. Moving, renaming and deleting work both ways.
 - NEW: Patches and groups already in the app move into the folder when you choose it. They then stay on your phone if you uninstall the app. Without a patches folder, patches work as before.
+- NEW: Default folders. Instead of choosing locations, let the app make a UPRZX folder in Documents, with Roms, Output and Patches in it. Android asks once if the app may use it. Each folder can still be changed in App settings, and folders you chose before stay as they are.
 - The app never changes your ROMs folder, so the patches folder must be a different one.
 
 ## 1.4.0 (2026-12-26)

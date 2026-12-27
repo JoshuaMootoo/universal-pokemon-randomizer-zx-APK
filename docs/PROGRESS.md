@@ -45,6 +45,7 @@ Joshua: choosing a folder makes an empty folder for each game, and the folders i
 - Deleting a group moves every file in it to the game's folder, then deletes the folder. The ROMs folder is refused as patches folder.
 - `FolderPatchesTest` uses a plain PC folder; `SafNode` is the Android side. No file in `src/` changed.
 - Ticks follow the file (`PatchLibrary.follow`), not the name, since two groups may hold files of the same name.
+- Default folders (Joshua, 2026-12-27): Documents/UPRZX with Roms, Output and Patches. `homeHint` makes UPRZX without any permission (Android 11+) and opens Android's folder picker in it, so the user only confirms; `useDefaults` makes the rest. No "All files access". A chosen folder can now be a folder inside a granted tree (`Saf.folderDocument`, `Saf.grant`). Folders chosen before are kept.
 - Tested on the emulator (side-by-side build from 24a0d1c): choosing the folder, moving in, changes from outside and in the app, patching and randomizing, folder missing and back, ROMs folder unchanged. Unit tests: 59 passed, 1 skipped, 0 failed. NOT VERIFIED: Joshua's phone, folders on an SD card or in cloud storage.
 
 ## 1.4.0 menu styles — status (2026-12-24)
