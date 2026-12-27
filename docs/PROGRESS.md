@@ -47,6 +47,7 @@ Joshua: choosing a folder makes an empty folder for each game, and the folders i
 - Ticks follow the file (`PatchLibrary.follow`), not the name, since two groups may hold files of the same name.
 - Default folders (Joshua, 2026-12-27): Documents/UPRZX with Roms, Output and Patches. `homeHint` makes UPRZX without any permission (Android 11+) and opens Android's folder picker in it, so the user only confirms; `useDefaults` makes the rest. No "All files access". A chosen folder can now be a folder inside a granted tree (`Saf.folderDocument`, `Saf.grant`). Folders chosen before are kept.
 - Default folders tested on the emulator (Android 16, build from a4f7bcd): first start in 2 taps after the button, cancel, copying games in, patching, saving, sharing, restart, changing folders and back, update from 1.4.0, UPRZX deleted. NOT VERIFIED: Android 10 and older.
+- Joshua tried it on the phone on 2026-12-27 (release build from 3b116fc) and it works; Joshua said to publish. During one emulator test a saved game was missing from a folder listing made straight afterwards; not seen again, cause unknown.
 - Tested on the emulator (side-by-side build from 24a0d1c): choosing the folder, moving in, changes from outside and in the app, patching and randomizing, folder missing and back, ROMs folder unchanged. Unit tests: 59 passed, 1 skipped, 0 failed. NOT VERIFIED: Joshua's phone, folders on an SD card or in cloud storage.
 
 ## 1.4.0 menu styles — status (2026-12-24)
