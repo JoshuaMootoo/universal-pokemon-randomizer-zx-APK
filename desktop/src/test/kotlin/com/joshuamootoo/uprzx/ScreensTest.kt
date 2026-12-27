@@ -109,6 +109,14 @@ class ScreensTest {
                     onNodeWithText("Use a premade seed").performScrollTo().performClick()
                     shot("11-preset")
                     onNodeWithText("Back").performClick()
+                    // With a picture, and with patches in use.
+                    val picture = androidx.compose.ui.graphics.ImageBitmap(80, 80)
+                    androidx.compose.ui.graphics.Canvas(picture).drawCircle(androidx.compose.ui.geometry.Offset(40f, 40f), 36f, androidx.compose.ui.graphics.Paint())
+                    c.pretend { it.copy(rom = it.rom!!.copy(mascot = picture)) }
+                    shot("12-picture")
+                    c.pretend { it.copy(rom = it.rom!!.copy(patches = listOf("Main patch", "Faster text")), ticked = listOf("Main patch", "Faster text")) }
+                    shot("13-patched")
+                    c.pretend { it.copy(ticked = emptyList()) }
                 }
             }
         }

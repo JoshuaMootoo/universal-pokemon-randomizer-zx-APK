@@ -232,15 +232,32 @@ private fun Home(c: Controller) {
                 }
             }
 
+            val patched: @Composable (RomUi) -> Unit = { r ->
+                if (patchesPending) Text(if (s.ticked.isEmpty()) "Taking the patches off." else "Checking what can be randomized.")
+                else if (r.patches.isNotEmpty()) {
+                    PatchedNote(r)
+                    OutlinedButton({ c.savePatched() }, Modifier.across(), enabled = idle && s.folderName != null) {
+                        Text("Save without randomizing")
+                    }
+                }
+            }
+
             // In a PC window: the game, its settings, the seed and so on from left to right, and the options under them.
-            Tiles(340.dp) {
+            Tiles(340.dp, level = true) {
             if (!onList) Section("ROM") {
                 s.rom?.let { r ->
+                    val patches: @Composable () -> Unit = {
+                        PickButton(when {
+                            s.ticked.isEmpty() -> "None"
+                            pc -> "${s.ticked.size}" // beside the game's details there is no room for the names
+                            else -> s.ticked.joinToString(" + ")
+                        }, { page = PATCHES }, Modifier.across(), idle, heading = PATCHES)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         r.mascot?.let {
-                            Image(it, "A Pokemon from this game", Modifier.size(80.dp), filterQuality = FilterQuality.None)
+                            Image(it, "A Pokemon from this game", Modifier.size(if (pc) 64.dp else 80.dp), filterQuality = FilterQuality.None)
                         }
-                        Column {
+                        Column(if (pc) Modifier.weight(1f) else Modifier) {
                             val shown = GameNames.shown(r.name)
                             Text(shown.title, style = MaterialTheme.typography.titleMedium)
                             if (shown.details.isNotEmpty()) Text(shown.details)
@@ -249,18 +266,12 @@ private fun Home(c: Controller) {
                                 Text("Support: " + if (r.valid) r.support else "Unofficial ROM")
                             }
                         }
+                        if (pc) patches()
                     }
                     if (!r.valid && r.patches.isEmpty()) Warning("This does not appear to be a clean, official ROM. You can still randomize it, but you may have problems.")
-                    PickButton(if (s.ticked.isEmpty()) "None" else s.ticked.joinToString(" + "), { page = PATCHES }, Modifier.across(),
-                        idle, heading = PATCHES)
+                    if (!pc) patches()
                     if (s.patchesFolderLost) Warning(PATCHES_LOST)
-                    if (patchesPending) Text(if (s.ticked.isEmpty()) "Taking the patches off." else "Checking what can be randomized.")
-                    else if (r.patches.isNotEmpty()) {
-                        PatchedNote(r)
-                        OutlinedButton({ c.savePatched() }, Modifier.across(), enabled = idle && s.folderName != null) {
-                            Text("Save without randomizing")
-                        }
-                    }
+                    if (!pc) patched(r)
                     if (r.is3DS && r.randomizable) {
                         Text("Game update: " + (r.updateVersion ?: "none"))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -340,6 +351,14 @@ private fun Home(c: Controller) {
                     "update where you play the game.", style = MaterialTheme.typography.bodySmall)
             }
 
+            }
+
+            // In its own box on a PC: it is long, and would make the boxes above as high.
+            s.rom?.takeIf { pc && (patchesPending || it.patches.isNotEmpty()) }?.let { r ->
+                Section(PATCHES) {
+                    if (s.ticked.isNotEmpty()) Text(s.ticked.joinToString(" + "))
+                    patched(r)
+                }
             }
 
             if (s.options.isNotEmpty() && s.preset == null && (pc || tab == 1)) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -430,7 +449,7 @@ internal fun PatchedNote(r: RomUi) {
         Text("Recognised: ${r.hack.name}", style = MaterialTheme.typography.titleSmall)
         Text("Can be randomized: " + listed(r.hack.parts) + ".")
         Text("Stays as the hack has it: " + listed(r.hack.notCarried) + ".")
-        Text("The Options tab only shows what can be randomized. Anything you leave unchanged also keeps the hack's version.", style = small)
+        Text("${if (LocalPc.current) "The options below only show" else "The Options tab only shows"} what can be randomized. Anything you leave unchanged also keeps the hack's version.", style = small)
     } else {
         Text("Can be randomized", style = MaterialTheme.typography.titleSmall)
         Text("The randomizer can read this patched game, so every option for " + GameNames.shown(r.name).title + " is available.")

@@ -35,7 +35,7 @@ internal fun SavedSettingsPage(s: UiState, c: Controller, idle: Boolean, modifie
     Column(modifier) {
         PageTitle(SAVED, home)
         ScrollList(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Tiles(340.dp) {
+            item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Tiles(340.dp, level = true) {
                 Section(s.rom?.name?.let { GameNames.shown(it).title } ?: "") {
                     Buttons {
                         Button({ saving = true }, Modifier.across(), enabled = idle) { Text("Save the current options") }

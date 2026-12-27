@@ -56,20 +56,24 @@ internal fun Buttons(content: @Composable () -> Unit) {
 /**
  * Boxes from left to right, in as many equal columns of at least [min] as fit; each goes where there is most room, so low and
  * tall ones fill the page. A few boxes share the width, but never get wider than [WIDEST_BOX].
+ * [level]: line by line instead, with all boxes of a line equally high, and no line with only one box after longer ones.
  */
 @Composable
-internal fun Tiles(min: Dp, content: @Composable () -> Unit) {
+internal fun Tiles(min: Dp, level: Boolean = false, content: @Composable () -> Unit) {
     if (!LocalPc.current) return content()
     Layout(content, Modifier.fillMaxWidth()) { boxes, c ->
         val space = 12.dp.roundToPx()
         val fit = maxOf(1, (c.maxWidth + space) / (min.roundToPx() + space))
         val fewest = (c.maxWidth + space - 1) / (WIDEST_BOX.roundToPx() + space) + 1
-        val columns = boxes.size.coerceIn(minOf(fewest, fit), fit)
+        var columns = boxes.size.coerceIn(minOf(fewest, fit), fit)
+        if (level && columns > 2 && boxes.size % columns == 1) columns--
         val width = (c.maxWidth - space * (columns - 1)) / columns
+        val least = if (!level) IntArray(boxes.size) else
+            boxes.chunked(columns).flatMap { line -> line.maxOf { it.minIntrinsicHeight(width) }.let { h -> line.map { h } } }.toIntArray()
         val bottoms = IntArray(columns)
-        val placed = boxes.map { b ->
-            val p = b.measure(Constraints.fixedWidth(width))
-            val at = bottoms.indices.minBy { bottoms[it] }
+        val placed = boxes.mapIndexed { n, b ->
+            val p = b.measure(Constraints(width, width, least[n]))
+            val at = if (level) n % columns else bottoms.indices.minBy { bottoms[it] }
             val y = bottoms[at]
             bottoms[at] += p.height + space
             Triple(p, at * (width + space), y)
