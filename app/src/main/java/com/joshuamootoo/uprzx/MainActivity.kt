@@ -203,7 +203,7 @@ private fun Home(c: Controller) {
 
             // Skipped at the first start, or the folder was deleted: nothing can be saved without one.
             if (s.engineReady && s.folderName == null) Section("No output folder") {
-                Text("Your randomized games need a place to be saved.")
+                Text("No output folder is chosen, or it cannot be found any more. Your randomized games need a place to be saved.")
                 Button({ setUp(DefaultFolder.OUTPUT) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Use ${DefaultFolder.OUTPUT.shown}") }
                 OutlinedButton({ pickFolder.launch(null) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Choose another folder") }
             }

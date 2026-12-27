@@ -464,13 +464,13 @@ class Controller(private val app: Application) {
     }
 
     /**
-     * Back in the app: files may have been added, moved or removed in a file explorer. An empty games list looks again, for
-     * games just copied into the new ROMs folder.
+     * Back in the app: files may have been added, moved or removed in a file explorer. The games list looks again too:
+     * names are remembered, so that is quick.
      */
     fun returned() {
         rescanPatches()
         val s = _state.value
-        if (s.rom == null && s.romsFolderName != null && s.library.isEmpty() && !s.libraryScanning) scanLibrary()
+        if (s.rom == null && s.romsFolderName != null && !s.libraryScanning) scanLibrary()
     }
 
     /**
@@ -499,6 +499,7 @@ class Controller(private val app: Application) {
     /** Back to the games list. The options go with the game, as when the game is closed after saving. */
     fun closeRom() = submit("Closing the game", "The game could not be closed.") {
         _state.update { it.copy(result = null) } // first, so the games list does not open with the Saved box above it
+        scanLibrary() // games may have been copied in while this one was open
         closeLoaded()
         unload()
     }
@@ -766,6 +767,7 @@ class Controller(private val app: Application) {
         release(old)
         val name = Saf.folderName(resolver, uri) ?: "Chosen folder"
         _state.update { it.copy(folderName = name) }
+        welcomeDone() // if the folder is deleted later, the main screen says so instead of the first start's page
     }
 
     fun chooseRom(uri: Uri) = submit("Copying the ROM", "The ROM could not be loaded.") { openRom(uri) }
