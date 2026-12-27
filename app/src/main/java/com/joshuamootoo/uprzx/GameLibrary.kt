@@ -68,7 +68,7 @@ object GameLibrary {
                 }
             }
         }
-        visit(DocumentsContract.getTreeDocumentId(tree), "", 0)
+        visit(DocumentsContract.getDocumentId(Saf.folderDocument(tree)), "", 0)
         try {
             cacheFile.writeText(encode(seen))
         } catch (_: Exception) {

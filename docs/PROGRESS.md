@@ -36,6 +36,20 @@ Joshua asked for a download and "what changed" page on GitHub. Ready: `CHANGELOG
 Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APKs and start on the emulator, each installed over the previous one; a file in the app's storage survives the update.
 The signing key exists (Joshua, 2026-12-01). Joshua wants 1.0.0 as the main download. Publishing waits for an OK in words.
 
+## 1.5.0 patches folder — status (2026-12-26)
+Joshua: choosing a folder makes an empty folder for each game, and the folders inside those are patch groups, made in the app or in a file explorer.
+- `PatchLibrary` is the interface the screens use. `PatchStore` (in the app, as before) and `FolderPatches` (the patches folder) implement it. The folder is the only list: the app keeps just the drag order (`files/patch-order/`).
+- "Each game" = the games in the ROMs folder, one folder per version (`FolderPatches.folderName`, e.g. "Pokemon Platinum (USA, revision 1)"), since patches fit one version. Other games get theirs when opened. Folders for new games are made after each scan of the ROMs folder.
+- `FolderPatches.moveIn` moves 1.4.0 patches into the folder and deletes each from the app only after reading its copy back. Tried again whenever a game is opened if it failed.
+- The list is read again when the app comes back to the front and when the Patches page opens. A patch removed in a file explorer loses its tick, so the game is patched again without it.
+- Deleting a group moves every file in it to the game's folder, then deletes the folder. The ROMs folder is refused as patches folder.
+- `FolderPatchesTest` uses a plain PC folder; `SafNode` is the Android side. No file in `src/` changed.
+- Ticks follow the file (`PatchLibrary.follow`), not the name, since two groups may hold files of the same name.
+- Default folders (Joshua, 2026-12-27): Documents/UPRZX with Roms, Output and Patches. `homeHint` makes UPRZX without any permission (Android 11+) and opens Android's folder picker in it, so the user only confirms; `useDefaults` makes the rest. No "All files access". A chosen folder can now be a folder inside a granted tree (`Saf.folderDocument`, `Saf.grant`). Folders chosen before are kept.
+- Default folders tested on the emulator (Android 16, build from a4f7bcd): first start in 2 taps after the button, cancel, copying games in, patching, saving, sharing, restart, changing folders and back, update from 1.4.0, UPRZX deleted. NOT VERIFIED: Android 10 and older.
+- Joshua tried it on the phone on 2026-12-27 (release build from 3b116fc) and it works; Joshua said to publish. During one emulator test a saved game was missing from a folder listing made straight afterwards; not seen again, cause unknown.
+- Tested on the emulator (side-by-side build from 24a0d1c): choosing the folder, moving in, changes from outside and in the app, patching and randomizing, folder missing and back, ROMs folder unchanged. Unit tests: 59 passed, 1 skipped, 0 failed. NOT VERIFIED: Joshua's phone, folders on an SD card or in cloud storage.
+
 ## 1.4.0 menu styles — status (2026-12-24)
 Joshua asked for an app that looks like the Pokemon games' own menus, and chose "match the game" from mockups: all three styles, switching with the open game, or one fixed in App settings.
 - `MenuStyle.kt`: the three styles (Game Boy = gen 1-2, Game Boy Advance = gen 3, DS and 3DS = gen 4-7 and no game open) and every colour, computed from the existing themes. `MenuStyleTest` checks all text in 3 styles x 29 themes x light/dark. This replaces the old `Palette` class; `Shades` keeps the colour arithmetic.

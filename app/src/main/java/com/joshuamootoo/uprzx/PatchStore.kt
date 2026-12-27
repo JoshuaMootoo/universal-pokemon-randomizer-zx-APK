@@ -13,10 +13,38 @@ import java.io.IOException
 import java.net.URLDecoder
 import java.net.URLEncoder
 
-class PatchStore(private val root: File) {
+/** The patches of one game: kept in the app (PatchStore), or in the patches folder (FolderPatches, 1.5.0). */
+interface PatchLibrary {
+    /** Patches in the user's order, and every group, also the empty ones. */
+    data class Lists(val patches: List<PatchStore.Entry>, val groups: List<String>)
 
-    /** [game]: the game it was last applied to, so the list can say what each patch is for. [group]: null = no group (1.3.0). */
-    data class Entry(val name: String, val format: PatchFormat?, val size: Long, val game: String?, val group: String? = null)
+    fun read(): Lists
+    /** The patch file. Use it before asking for another one. */
+    fun get(name: String): File
+    fun find(content: File): String?
+    fun add(name: String, content: File, group: String? = null): String
+    fun rename(from: String, to: String): String
+    fun delete(name: String)
+    fun arrange(names: List<String>)
+    fun createGroup(name: String): String
+    fun renameGroup(from: String, to: String): String
+    fun deleteGroup(name: String)
+    fun setGroup(patch: String, group: String?)
+    fun setGame(name: String, game: String)
+    /** The [Entry][PatchStore.Entry] key a patch has now, after what was moved and renamed here since [followed]. */
+    fun follow(key: String): String = key
+    /** The caller has the new keys. */
+    fun followed() {}
+}
+
+class PatchStore(private val root: File) : PatchLibrary {
+
+    /** [game]: the game it was last applied to, so the list can say what each patch is for. [group]: null = no group (1.3.0).
+     * [key]: which file it is, for noticing that a file explorer renamed or removed it (1.5.0). */
+    data class Entry(val name: String, val format: PatchFormat?, val size: Long, val game: String?, val group: String? = null,
+                     val key: String = name)
+
+    override fun read() = PatchLibrary.Lists(list(), groups())
 
     private fun file(name: String) = File(root, encode(name) + EXT)
     private fun gameFile(name: String) = File(root, encode(name) + GAME_EXT)
@@ -48,7 +76,7 @@ class PatchStore(private val root: File) {
         }
 
     /** Puts these patches in this order, in the places they already take in the list; others stay where they are (drag). */
-    fun arrange(names: List<String>) {
+    override fun arrange(names: List<String>) {
         val all = list().map { it.name }
         val wanted = names.filter { it in all }.distinct()
         val set = wanted.toSet()
@@ -76,10 +104,10 @@ class PatchStore(private val root: File) {
 
     fun existing(name: String): String? = names().firstOrNull { it.equals(name.trim(), true) }
 
-    fun get(name: String): File = file(name).takeIf { it.isFile } ?: throw IOException("This patch is no longer in the app")
+    override fun get(name: String): File = file(name).takeIf { it.isFile } ?: throw IOException("This patch is no longer in the app")
 
     /** Adds an imported patch; a different patch with the same name gets a number, the same file is not added twice. */
-    fun add(name: String, content: File, group: String? = null): String =
+    override fun add(name: String, content: File, group: String?): String =
         addFile(name, content).also { if (group != null) setGroup(it, group) }
 
     private fun addFile(name: String, content: File): String {
@@ -96,7 +124,7 @@ class PatchStore(private val root: File) {
     }
 
     /** The name of a patch already in the app with exactly this content, or null. */
-    fun find(content: File): String? = names().firstOrNull { sameContent(get(it), content) }
+    override fun find(content: File): String? = names().firstOrNull { sameContent(get(it), content) }
 
     private fun put(name: String, content: File): String {
         if (!root.isDirectory && !root.mkdirs()) throw IOException("cannot create the patches folder")
@@ -111,7 +139,7 @@ class PatchStore(private val root: File) {
         return name
     }
 
-    fun rename(from: String, to: String): String {
+    override fun rename(from: String, to: String): String {
         val clean = to.trim()
         require(validName(clean)) { "bad name" }
         val there = existing(clean)
@@ -127,7 +155,7 @@ class PatchStore(private val root: File) {
         return clean
     }
 
-    fun delete(name: String) {
+    override fun delete(name: String) {
         if (!get(name).delete()) throw IOException("cannot delete")
         gameFile(name).delete()
         groupFile(name).delete()
@@ -151,7 +179,7 @@ class PatchStore(private val root: File) {
     private fun existingGroup(name: String): String? = groups().firstOrNull { it.equals(name.trim(), true) }
 
     /** Returns the group's name as stored: an existing group with other capitals is reused. */
-    fun createGroup(name: String): String {
+    override fun createGroup(name: String): String {
         val clean = name.trim()
         require(validName(clean)) { "bad name" }
         existingGroup(clean)?.let { return it }
@@ -159,7 +187,7 @@ class PatchStore(private val root: File) {
         return clean
     }
 
-    fun renameGroup(from: String, to: String): String {
+    override fun renameGroup(from: String, to: String): String {
         val clean = to.trim()
         require(validName(clean)) { "bad name" }
         val there = existingGroup(clean)
@@ -170,13 +198,13 @@ class PatchStore(private val root: File) {
     }
 
     /** Removes the group; its patches stay, with no group. */
-    fun deleteGroup(name: String) {
+    override fun deleteGroup(name: String) {
         list().filter { it.group == name }.forEach { groupFile(it.name).delete() }
         saveGroups(savedGroups().filter { it != name })
     }
 
     /** Puts a patch in a group (created if needed), or in none. */
-    fun setGroup(patch: String, group: String?) {
+    override fun setGroup(patch: String, group: String?) {
         get(patch)
         if (group == null) {
             groupFile(patch).delete()
@@ -186,7 +214,7 @@ class PatchStore(private val root: File) {
     }
 
     /** Remembers the game the patch applied to. */
-    fun setGame(name: String, game: String) {
+    override fun setGame(name: String, game: String) {
         if (file(name).isFile) gameFile(name).writeText(game)
     }
 
@@ -210,14 +238,14 @@ class PatchStore(private val root: File) {
         }
 
         fun formatOf(f: File): PatchFormat? = try {
-            f.inputStream().use { input ->
-                val head = ByteArray(PatchFormat.HEAD_LENGTH)
-                var n = 0
-                while (n < head.size) { val r = input.read(head, n, head.size - n); if (r < 0) break; n += r }
-                PatchFormat.detect(head.copyOf(n))
-            }
+            f.inputStream().use { formatOf(it) }
         } catch (_: IOException) {
             null
+        }
+
+        fun formatOf(input: java.io.InputStream): PatchFormat? {
+            val head = ByteArray(PatchFormat.HEAD_LENGTH)
+            return PatchFormat.detect(head.copyOf(input.readNBytesCompat(head)))
         }
 
         fun extension(format: PatchFormat?): String = when (format) {
@@ -263,6 +291,12 @@ class PatchStore(private val root: File) {
 
         /** Patches are kept per game, like saved settings (1.3.0, Joshua): one folder per game under [root]. */
         fun forGame(root: File, game: String) = PatchStore(File(root, encode(game)))
+
+        /** The games with patches or groups kept in the app. */
+        fun games(root: File): List<String> = (root.listFiles() ?: emptyArray()).filter { it.isDirectory }.map { decode(it.name) }.sorted()
+
+        /** After its patches moved to the patches folder. */
+        fun remove(root: File, game: String) { File(root, encode(game)).deleteRecursively() }
 
         /** Patches from 1.2.0 whose game is not known yet (never applied), by name. */
         fun unsorted(root: File): List<String> = PatchStore(root).names()

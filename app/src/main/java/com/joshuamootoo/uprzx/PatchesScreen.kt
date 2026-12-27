@@ -3,6 +3,7 @@
  * and the patched game can be saved without randomizing (Joshua's choice).
  * 1.3.0: patches sorted into groups shown as drop-downs like the option categories, and a list to tick patches into
  * and put in order before applying them. Patches are reordered by holding and dragging (Joshua).
+ * 1.5.0: the patches can live in a folder of the phone, where folders are groups (Joshua, see FolderPatches).
  * 1.4.0: no "Apply": the ticked patches are used when the page is left (Joshua).
  * Part of "UPR ZX for Android (unofficial)", GPLv3, built on "Universal Pokemon Randomizer ZX"
  * by Dabomstew, Ajarmar and contributors.
@@ -43,6 +44,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 const val PATCHES = "Patches"
+internal const val PATCHES_LOST = "Your patches folder cannot be found. It may have been moved or deleted, or be on a card that is not in the phone. Choose it again."
+internal const val PATCHES_FOLDER_HELP = "Not chosen. Choose a folder and the app makes an empty folder in it for each of your games. Put patches in " +
+    "a game's folder, and make folders in there to use as groups."
 
 internal fun sizeText(bytes: Long): String = when {
     bytes >= 1L shl 20 -> "%.1f MB".format(bytes / 1048576.0)
@@ -57,7 +61,7 @@ private const val DRAFT = "draft:"
 private const val PATCH = "patch:"
 
 @Composable
-internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Modifier, home: () -> Unit) {
+internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Modifier, chooseFolder: () -> Unit, useDefault: () -> Unit, home: () -> Unit) {
     val rom = s.rom ?: return
     val applied = rom.patches
     /** The patches ticked, in order. Leaving the page uses them (see Home). */
@@ -75,6 +79,9 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
         setDraft(if (at < 0) draft + p.name else draft.toMutableList().also { it.add(at, p.name) })
     }
 
+    LaunchedEffect(Unit) { c.rescanPatches() }
+
+    val inFolder = s.patchesFolderName != null
     var managing by rememberSaveable { mutableStateOf<String?>(null) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
@@ -170,13 +177,21 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
                 Section("Patches for " + GameNames.shown(rom.name).title) {
                     Button({ import.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = idle) { Text("Import patch files") }
                     OutlinedButton({ naming = "" }, Modifier.fillMaxWidth(), enabled = idle) { Text("New group") }
+                    if (inFolder) Text("From the folder ${s.patchesFolderName}/${s.gameFolderName}. You can also add patches " +
+                        "there with a file explorer. Each folder in it is a group.")
                     Text("IPS, UPS, BPS and xdelta patches. You can pick several files at once. Most need a clean, unmodified ROM: " +
                         "the hack's readme says which version.", style = MaterialTheme.typography.bodySmall)
                     Text("Hold a patch and drag it to sort a group, for example in the order the hack's readme applies them. " +
                         "Ticked patches are used in that order.", style = MaterialTheme.typography.bodySmall)
                     if (s.patchList.isEmpty()) Text("No patches yet.")
-                    Text("Each game has its own patches and groups, like saved settings. They are kept in the app and are deleted " +
-                        "if you uninstall it.", style = MaterialTheme.typography.bodySmall)
+                    if (!inFolder) {
+                        Text("Each game has its own patches and groups, like saved settings. They are kept in the app and are deleted " +
+                            "if you uninstall it.", style = MaterialTheme.typography.bodySmall)
+                        if (s.patchesFolderLost) Warning(PATCHES_LOST)
+                        Text("They can also be in a folder of your phone, with a folder for each game and its groups.")
+                        OutlinedButton(useDefault, Modifier.fillMaxWidth(), enabled = idle) { Text("Use ${DefaultFolder.PATCHES.shown}") }
+                        OutlinedButton(chooseFolder, Modifier.fillMaxWidth(), enabled = idle) { Text("Choose another folder") }
+                    }
                 }
             }
             val row: @Composable (PatchStore.Entry) -> Unit = { p ->
@@ -264,14 +279,17 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
     }
     deletingGroup?.let { g ->
         AlertDialog({ deletingGroup = null }, title = { Text("Delete the group $g?") },
-            text = { Text("Only the group goes. Its patches stay in the app, under No group.") },
+            text = { Text(if (inFolder) "Its folder is deleted. The files in it move to the game's folder, so its patches are under No group."
+                else "Only the group goes. Its patches stay in the app, under No group.") },
             confirmButton = { TextButton({ deletingGroup = null; c.deletePatchGroup(g) }) { Text("Delete") } },
             dismissButton = { TextButton({ deletingGroup = null }) { Text("Cancel") } })
     }
     val groupTaken = { from: String?, n: String -> s.patchGroups.firstOrNull { it != from && it.equals(n, true) }?.let { "$it already exists" } }
     renamingGroup?.let { g ->
         NameDialog("Rename the group", g, { n -> groupTaken(g, n) }, blocked = true, { renamingGroup = null }, PatchStore::validName) {
-            renamingGroup = null; c.renamePatchGroup(g, it)
+            renamingGroup = null
+            if (openGroup == g) openGroup = if (inFolder) FolderPatches.safe(it) else it.trim() // stays open
+            c.renamePatchGroup(g, it)
         }
     }
     naming?.let { what ->
@@ -286,7 +304,7 @@ internal fun PatchesPage(s: UiState, c: Controller, idle: Boolean, modifier: Mod
     }
     deleting?.let { name ->
         AlertDialog({ deleting = null }, title = { Text("Delete $name?") },
-            text = { Text("It is removed from the app, and from this game if it is patched with it.") },
+            text = { Text((if (inFolder) "The file is deleted from your patches folder" else "It is removed from the app") + ", and from this game if it is patched with it.") },
             confirmButton = { TextButton({ deleting = null; c.deletePatch(name) }) { Text("Delete") } },
             dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } })
     }

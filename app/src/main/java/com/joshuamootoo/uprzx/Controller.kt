@@ -14,6 +14,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.StatFs
+import android.provider.DocumentsContract
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -101,6 +102,11 @@ data class UiState(
     val patchGroups: List<String> = emptyList(),
     /** Patches from 1.2.0 not linked to a game yet (1.3.0). */
     val unsortedPatches: List<String> = emptyList(),
+    /** The patches folder (1.5.0), null while patches are kept in the app; [patchesFolderLost]: one was chosen but cannot be read. */
+    val patchesFolderName: String? = null,
+    val patchesFolderLost: Boolean = false,
+    /** The open game's own folder in it. */
+    val gameFolderName: String = "",
     /**
      * The patches ticked on the Patches page, in order (1.4.0). The same as the open game's, except between ticking and
      * leaving the page, when they are used.
@@ -138,6 +144,16 @@ data class UiState(
     val canStop: Boolean = false, val stopping: Boolean = false,
 )
 
+/** The folders the app can make for you (1.5.0, Joshua): Documents/UPRZX with one for each use. Each can be changed. */
+const val DEFAULT_HOME = "UPRZX"
+enum class DefaultFolder(val folder: String) {
+    ROMS("Roms"), OUTPUT("Output"), PATCHES("Patches");
+    val shown get() = "$DEFAULT_HOME/$folder"
+}
+
+private const val SEPARATE_FOLDERS = "The ROMs folder and the patches folder must be different folders, because the app never changes " +
+    "anything in your ROMs folder. You can make a new folder for patches in Android's folder picker."
+
 /** Load failures of a patched game that leave it open for saving (the hack changed what the engine reads). */
 private val UNREADABLE = setOf(EngineException.Kind.LOAD_FAILED, EngineException.Kind.UNSUPPORTED, EngineException.Kind.UNREADABLE,
     EngineException.Kind.TOO_SHORT)
@@ -162,7 +178,7 @@ class Controller(private val app: Application) {
     /** Patches, one folder per game like saved settings (1.3.0, Joshua). */
     private val patchRoot = File(app.filesDir, "patches")
     /** The open game's patches; before a game is open, an empty list (workDir is cleared at start). */
-    private var patchStore = PatchStore(File(workDir, "no-game"))
+    private var patchStore: PatchLibrary = PatchStore(File(workDir, "no-game"))
     /** The open game before patching, whose patch list is shown. */
     private var currentGame: String? = null
     /** Game updates, one per game code, kept until unloaded (desktop remembers their paths instead). */
@@ -203,6 +219,7 @@ class Controller(private val app: Application) {
                 val notice = recoverInterruptedJob()
                 val folder = restoreFolder()
                 _state.update { it.copy(engineReady = true, stage = null, folderName = folder, notice = notice, romsFolderName = restoreRomsFolder()) }
+                restorePatchesFolder()
                 scanLibrary()
             } catch (t: Throwable) {
                 _state.update { it.copy(stage = null, error = error("The randomizer could not start.", t)) }
@@ -233,8 +250,12 @@ class Controller(private val app: Application) {
 
     private fun restoreRomsFolder(): String? {
         val uri = romsUri() ?: return null
-        if (resolver.persistedUriPermissions.none { it.uri == uri && it.isReadPermission }) return null
-        return Saf.displayName(resolver, Saf.folderDocument(uri))
+        if (!held(uri, write = false)) return null
+        return Saf.folderName(resolver, uri)
+    }
+
+    private fun held(folder: Uri, write: Boolean) = Saf.grant(folder).let { g ->
+        resolver.persistedUriPermissions.any { it.uri == g && if (write) it.isWritePermission else it.isReadPermission }
     }
 
     /** Listing a folder and reading the start of each file, on its own thread so the randomizer is never kept waiting. */
@@ -254,6 +275,7 @@ class Controller(private val app: Application) {
             } catch (_: Exception) {
                 null // the folder went away: the list says so
             }
+            try { games?.let(::makeGameFolders) } catch (_: Exception) { } // made when the game is opened instead
             _state.update { it.copy(library = games ?: emptyList(), libraryScanning = false,
                 romsFolderName = if (games == null) null else it.romsFolderName) }
         }
@@ -265,25 +287,207 @@ class Controller(private val app: Application) {
     }
 
     fun chooseRomsFolder(uri: Uri) = submit("Opening the folder", "That folder could not be used.") {
+        if (Saf.same(uri, patchesUri())) throw AppException(SEPARATE_FOLDERS)
         resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        useRomsFolder(uri)
+    }
+
+    private fun useRomsFolder(uri: Uri) {
+        if (Saf.same(uri, patchesUri())) throw AppException(SEPARATE_FOLDERS)
         val old = romsUri()
-        if (old != null && old != uri && old != folderUri()) {
-            try { resolver.releasePersistableUriPermission(old, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
-        }
         prefs.edit().putString("romsFolder", uri.toString()).apply()
-        _state.update { it.copy(romsFolderName = Saf.displayName(resolver, Saf.folderDocument(uri)) ?: "Chosen folder") }
+        release(old)
+        _state.update { it.copy(romsFolderName = Saf.folderName(resolver, uri) ?: "Chosen folder") }
         libraryCache.delete()
         scanLibrary()
     }
 
     fun forgetRomsFolder() {
         val old = romsUri()
-        if (old != null && old != folderUri()) {
-            try { resolver.releasePersistableUriPermission(old, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
-        }
         prefs.edit().remove("romsFolder").apply()
+        release(old)
         libraryCache.delete()
         _state.update { it.copy(romsFolderName = null, library = emptyList()) }
+    }
+
+    /** Gives back the access to a folder no longer chosen, except what it is still needed for: one folder can have two uses. */
+    private fun release(old: Uri?) {
+        val grant = Saf.grant(old ?: return)
+        fun uses(folder: Uri?) = folder != null && Saf.grant(folder) == grant
+        if (uses(folderUri()) || uses(patchesUri())) return
+        val held = resolver.persistedUriPermissions.firstOrNull { it.uri == grant } ?: return
+        val flags = (if (held.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0) or
+            (if (held.isReadPermission && !uses(romsUri())) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0)
+        if (flags != 0) try { resolver.releasePersistableUriPermission(grant, flags) } catch (_: SecurityException) { }
+    }
+
+    // --- Documents/UPRZX (1.5.0, Joshua): the app makes the folders, and Android asks the user to allow it once. ---
+
+    /** The UPRZX folder, if the app may still write in it. */
+    private fun homeUri(): Uri? = prefs.getString("home", null)?.let { Uri.parse(it) }
+        ?.takeIf { held(it, write = true) && Saf.displayName(resolver, Saf.folderDocument(it)) != null }
+
+    fun hasHome(): Boolean = homeUri() != null
+
+    /**
+     * Where Android's folder picker should open: in Documents/UPRZX, made here, so the user only has to allow it. Android 11
+     * and later let an app make a folder in Documents, but not read what others put in it. Before that it opens at Documents,
+     * and the folder is made after the user's OK.
+     */
+    fun homeHint(): Uri {
+        val documents = android.os.Environment.DIRECTORY_DOCUMENTS
+        @Suppress("DEPRECATION")
+        val home = File(android.os.Environment.getExternalStoragePublicDirectory(documents), DEFAULT_HOME)
+        val made = try { home.mkdirs() || home.isDirectory } catch (_: SecurityException) { false }
+        return DocumentsContract.buildDocumentUri("com.android.externalstorage.documents",
+            "primary:$documents" + if (made) "/$DEFAULT_HOME" else "")
+    }
+
+    /**
+     * Makes and uses the default folders in [which]. [picked]: what the user allowed just now, UPRZX itself or the folder to
+     * make it in; null when UPRZX is in use already. Nothing is moved out of folders used before, except patches in the app.
+     */
+    fun useDefaults(picked: Uri?, which: Set<DefaultFolder>) = submit("Setting up your folders", "The folders could not be set up.") {
+        if (picked != null) resolver.takePersistableUriPermission(picked,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        val made = try {
+            val start = picked ?: homeUri() ?: throw AppException("The $DEFAULT_HOME folder cannot be found. Try again to make a new one.")
+            val top = SafNode.root(resolver, start)
+            fun folder(parent: PatchNode, name: String) =
+                (parent.children().firstOrNull { it.isDir && it.name.equals(name, true) } ?: parent.createDir(name)) as SafNode
+            val home = if (Saf.displayName(resolver, Saf.folderDocument(start)).equals(DEFAULT_HOME, true)) top else folder(top, DEFAULT_HOME)
+            prefs.edit().putString("home", home.uri.toString()).apply()
+            which.associateWith { folder(home, it.folder).uri }
+        } catch (t: Throwable) {
+            release(picked) // unless it was in use already
+            throw t
+        }
+        made[DefaultFolder.OUTPUT]?.let(::useOutputFolder)
+        val patches = made[DefaultFolder.PATCHES]?.let(::usePatchesFolder)
+        made[DefaultFolder.ROMS]?.let(::useRomsFolder) // last: the scan makes a patches folder for each game
+        _state.update { it.copy(notice = listOfNotNull(
+            if (DefaultFolder.ROMS in which) "Put your games in ${DefaultFolder.ROMS.shown}." else null,
+            if (DefaultFolder.OUTPUT in which) "Randomized games are saved in ${DefaultFolder.OUTPUT.shown}." else null,
+            patches).joinToString(" ")) }
+    }
+
+    // --- The patches folder (1.5.0, Joshua): a folder per game, whose folders are the patch groups. ---
+
+    private fun patchesUri(): Uri? = prefs.getString("patchesFolder", null)?.let { Uri.parse(it) }
+
+    private fun restorePatchesFolder() {
+        val uri = patchesUri() ?: return
+        val name = if (held(uri, write = true)) Saf.folderName(resolver, uri) else null
+        _state.update { it.copy(patchesFolderName = name, patchesFolderLost = name == null) }
+    }
+
+    private fun patchesRoot(): PatchNode? =
+        if (_state.value.patchesFolderName == null) null else patchesUri()?.let { SafNode.root(resolver, it) }
+
+    private fun folderPatches(root: PatchNode, game: String) =
+        FolderPatches(root, game, workDir, File(app.filesDir, "patch-order/" + Uri.encode(FolderPatches.folderName(game)) + ".txt"))
+
+    /** Where this game's patches are. A patches folder that cannot be read does not keep the game from opening. */
+    private fun patchesOf(game: String): PatchLibrary {
+        val root = patchesRoot() ?: return PatchStore.forGame(patchRoot, game)
+        val patches = folderPatches(root, game)
+        try {
+            patches.read()
+        } catch (_: IOException) {
+            _state.update { it.copy(patchesFolderName = null, patchesFolderLost = true) }
+            return PatchStore.forGame(patchRoot, game)
+        }
+        try {
+            FolderPatches.moveIn(patchRoot) { folderPatches(root, it) }
+        } catch (_: IOException) { // tried again the next time
+            _state.update { it.copy(notice = "Some patches could not be moved to ${it.patchesFolderName} yet. They are still kept in the app.") }
+        }
+        return patches
+    }
+
+    /** An empty folder for each game in the ROMs folder. */
+    private fun makeGameFolders(games: List<LibraryGame>) {
+        val root = patchesRoot() ?: return
+        FolderPatches.gameFolders(root, games.mapNotNull { it.game?.name })
+    }
+
+    fun choosePatchesFolder(uri: Uri) = submit("Preparing the patches folder", "That folder could not be used.") {
+        if (Saf.same(uri, romsUri())) throw AppException(SEPARATE_FOLDERS)
+        resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        val text = usePatchesFolder(uri)
+        _state.update { it.copy(notice = text) }
+    }
+
+    /** Returns what to tell the user. */
+    private fun usePatchesFolder(uri: Uri): String {
+        if (Saf.same(uri, romsUri())) throw AppException(SEPARATE_FOLDERS)
+        val root = SafNode.root(resolver, uri)
+        val games = _state.value.library.mapNotNull { it.game?.name }.distinct()
+        try {
+            FolderPatches.gameFolders(root, games)
+        } catch (t: Throwable) {
+            release(uri) // unless it was in use already
+            throw t
+        }
+        val old = patchesUri()
+        prefs.edit().putString("patchesFolder", uri.toString()).apply()
+        release(old)
+        val name = Saf.folderName(resolver, uri) ?: "Chosen folder"
+        // In use from here on, so patches moved before a failure are still seen.
+        _state.update { it.copy(patchesFolderName = name, patchesFolderLost = false) }
+        val moved = try {
+            PatchStore.migrate(patchRoot, null)
+            FolderPatches.moveIn(patchRoot) { folderPatches(root, it) }
+        } finally {
+            reopenPatches()
+        }
+        return listOfNotNull("Your patches folder is $name.",
+            if (games.isEmpty()) "Each of your games gets a folder there." else "It has a folder for each of your games.",
+            when (moved) { 0 -> null; 1 -> "The patch from the app was moved there."; else -> "The $moved patches from the app were moved there." })
+            .joinToString(" ")
+    }
+
+    /** The folder and everything in it stay as they are; the app keeps patches itself again. */
+    fun forgetPatchesFolder() = submit("Closing the patches folder", "The patches folder could not be closed.") {
+        val old = patchesUri()
+        prefs.edit().remove("patchesFolder").apply()
+        release(old)
+        _state.update { it.copy(patchesFolderName = null, patchesFolderLost = false) }
+        reopenPatches()
+    }
+
+    /** The open game's patches, after the place they are kept in changed. */
+    private fun reopenPatches() {
+        if (_state.value.rom == null) return
+        patchStore = patchesOf(currentGame ?: return)
+        refreshPatches()
+    }
+
+    /**
+     * Back in the app: files may have been added, moved or removed in a file explorer. The games list looks again too:
+     * names are remembered, so that is quick.
+     */
+    fun returned() {
+        rescanPatches()
+        val s = _state.value
+        if (s.rom == null && s.romsFolderName != null && !s.libraryScanning) scanLibrary()
+    }
+
+    /**
+     * Reads the patches folder again. Without a progress line, so that a file picked just
+     * now, which arrives at the same moment as the return to the app, is not turned away as "busy".
+     */
+    fun rescanPatches() {
+        if (_state.value.rom == null) return
+        engineThread.execute {
+            if (patchesUri() == null) return@execute
+            try {
+                if (_state.value.patchesFolderName == null) restorePatchesFolder() // it may be back, such as an SD card
+                reopenPatches()
+            } catch (_: Exception) {
+                // the list stays as it was
+            }
+        }
     }
 
     /** A game from the list, with one of its saved settings if [saved] is given. */
@@ -295,14 +499,15 @@ class Controller(private val app: Application) {
     /** Back to the games list. The options go with the game, as when the game is closed after saving. */
     fun closeRom() = submit("Closing the game", "The game could not be closed.") {
         _state.update { it.copy(result = null) } // first, so the games list does not open with the Saved box above it
+        scanLibrary() // games may have been copied in while this one was open
         closeLoaded()
         unload()
     }
 
     private fun restoreFolder(): String? {
         val uri = folderUri() ?: return null
-        if (resolver.persistedUriPermissions.none { it.uri == uri && it.isWritePermission }) return null
-        return Saf.displayName(resolver, Saf.folderDocument(uri)) // null if the folder was deleted: choose again
+        if (!held(uri, write = true)) return null
+        return Saf.folderName(resolver, uri) // null if the folder was deleted: choose again
     }
 
     /** Claims the engine for one task; false if something is already running. */
@@ -553,15 +758,16 @@ class Controller(private val app: Application) {
     fun chooseFolder(uri: Uri) = submit("Opening the folder", "That folder could not be used.") {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         resolver.takePersistableUriPermission(uri, flags)
+        useOutputFolder(uri)
+    }
+
+    private fun useOutputFolder(uri: Uri) {
         val old = folderUri()
-        if (old != null && old != uri) {
-            // If the old output folder is also the ROMs folder, keep reading it.
-            val release = if (old == romsUri()) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else flags
-            try { resolver.releasePersistableUriPermission(old, release) } catch (_: SecurityException) { }
-        }
         prefs.edit().putString("folder", uri.toString()).apply()
-        val name = Saf.displayName(resolver, Saf.folderDocument(uri)) ?: "Chosen folder"
+        release(old)
+        val name = Saf.folderName(resolver, uri) ?: "Chosen folder"
         _state.update { it.copy(folderName = name) }
+        welcomeDone() // if the folder is deleted later, the main screen says so instead of the first start's page
     }
 
     fun chooseRom(uri: Uri) = submit("Copying the ROM", "The ROM could not be loaded.") { openRom(uri) }
@@ -616,8 +822,9 @@ class Controller(private val app: Application) {
             // The game as it was before patching picks its patch list, as saved settings are per game.
             val base = identify(file)?.name ?: original.substringBeforeLast('.')
             PatchStore.migrate(patchRoot, null)
-            patchStore = PatchStore.forGame(patchRoot, base)
+            patchStore = patchesOf(base)
             currentGame = base
+            _state.update { it.copy(gameFolderName = FolderPatches.folderName(base)) }
             var hack: HackUi? = null
             var readPatched: LoadedRom? = null
             if (patches.isNotEmpty()) {
@@ -680,10 +887,11 @@ class Controller(private val app: Application) {
             romUri = uri
             publish(changed = carry?.changed ?: false)
             patches.forEach { patchStore.setGame(it, i.name) }
+            val lists = patchLists()
             _state.update { it.copy(rom = RomUi(display, i.name, i.code, i.generation, i.supportLevel, i.valid, mascot, i.is3DS, i.gameUpdateVersion, patches,
                     hack = hack), ticked = patches,
                 warnings = carry?.warnings ?: emptyList(), settingsName = if (carry != null) carry.settingsName else it.settingsName,
-                patchList = patchStore.list(), patchGroups = patchStore.groups(), unsortedPatches = PatchStore.unsorted(patchRoot)) }
+                patchList = lists.patches, patchGroups = lists.groups, unsortedPatches = PatchStore.unsorted(patchRoot)) }
         } catch (t: Throwable) {
             closeLoaded()
             model = null
@@ -728,8 +936,9 @@ class Controller(private val app: Application) {
         romFile = file
         romUri = uri
         patches.forEach { patchStore.setGame(it, name) }
+        val lists = patchLists()
         _state.update { it.copy(rom = RomUi(display, name, "", id?.generation ?: 0, "", false, null, ctr, null, patches, randomizable = false), ticked = patches,
-            options = emptyList(), limit = null, warnings = emptyList(), saved = emptyList(), patchList = patchStore.list(), patchGroups = patchStore.groups(), unsortedPatches = PatchStore.unsorted(patchRoot)) }
+            options = emptyList(), limit = null, warnings = emptyList(), saved = emptyList(), patchList = lists.patches, patchGroups = lists.groups, unsortedPatches = PatchStore.unsorted(patchRoot)) }
     }
 
     /** Applies [patches] in order to [file] (kept), each to the result of the one before. Returns the patched file. */
@@ -775,7 +984,8 @@ class Controller(private val app: Application) {
             openRom(uri, patches, carry)
         } catch (t: Throwable) {
             try {
-                openRom(uri, before, carry)
+                val there = patchLists().patches.map { it.name } // a file explorer may have removed one
+                openRom(uri, before.filter { it in there }, carry)
             } catch (_: Throwable) { // the ROM itself is gone or unreadable: the first error says more
                 if (romFile == null) unload()
             }
@@ -786,17 +996,42 @@ class Controller(private val app: Application) {
         }
     }
 
-    private fun refreshPatches() = _state.update { it.copy(patchList = patchStore.list(), patchGroups = patchStore.groups(),
-        unsortedPatches = PatchStore.unsorted(patchRoot)) }
+    /** A patches folder that went away while a game was being opened must not stop it from opening. */
+    private fun patchLists() = try { patchStore.read() } catch (_: IOException) { PatchLibrary.Lists(emptyList(), emptyList()) }
+
+    /**
+     * Reads the list again. A patch keeps its tick if its file is still there, also where the app moved it. Otherwise a new file
+     * of the same name gets it (moved by a file explorer), but never one that was in the list already: that is another patch.
+     * One that is gone loses it, so the game is patched again without it. [renamed]: old and new name, by the app.
+     * The open game still has a removed patch in it until then, under a name no patch in the list has.
+     */
+    private fun refreshPatches(renamed: Pair<String, String>? = null) {
+        val lists = patchStore.read()
+        val unsorted = PatchStore.unsorted(patchRoot)
+        val byKey = lists.patches.associate { it.key to it.name }
+        val from = patchStore
+        _state.update { s ->
+            val keys = s.patchList.associate { it.name to from.follow(it.key) }
+            val known = keys.values.toSet()
+            val arrived = lists.patches.filter { it.key !in known }.map { it.name }.toSet()
+            fun now(name: String): String? =
+                if (name == renamed?.first) renamed.second else byKey[keys[name]] ?: name.takeIf { it in arrived }
+            s.copy(patchList = lists.patches, patchGroups = lists.groups, unsortedPatches = unsorted,
+                ticked = s.ticked.mapNotNull(::now).distinct(), rom = s.rom?.let { r -> r.copy(patches = r.patches.map { now(it) ?: "$it (removed)" }) })
+        }
+        from.followed()
+    }
 
     /** 1.2.0 patches never used with a game: the user says they are for the open game (1.3.0). */
     fun adoptOldPatches() = submit("Moving the patches", "The patches could not be moved.") {
-        PatchStore.migrate(patchRoot, currentGame ?: return@submit)
+        val game = currentGame ?: return@submit
+        PatchStore.migrate(patchRoot, game)
+        patchStore = patchesOf(game) // moves them on to the patches folder, if there is one
         refreshPatches()
     }
 
     /**
-     * Copies patch files into the app, into [group] if given (1.3.0: several at once). Nothing is applied until chosen.
+     * Copies patch files into the app or the patches folder, into [group] if given (1.3.0: several at once). Nothing is applied until chosen.
      * Files that are not patches, or already in the app, are skipped and named in the notice.
      */
     fun importPatches(uris: List<Uri>, group: String?) = submit("Adding the patches", "The patches could not be added.") {
@@ -820,7 +1055,7 @@ class Controller(private val app: Application) {
                 if (there != null) {
                     if (group != null) patchStore.setGroup(there, group)
                     if (uris.size == 1) single = there
-                    skipped += "$display (already in the app as \"$there\")"
+                    skipped += "$display (already there as \"$there\")"
                     continue
                 }
                 added += patchStore.add(PatchStore.nameFor(display), temp, group)
@@ -868,9 +1103,7 @@ class Controller(private val app: Application) {
 
     fun renamePatch(from: String, to: String) = submit("Renaming", "The patch could not be renamed.") {
         val name = patchStore.rename(from, to)
-        refreshPatches()
-        _state.update { s -> s.copy(rom = s.rom?.copy(patches = s.rom.patches.map { if (it == from) name else it }),
-            ticked = s.ticked.map { if (it == from) name else it }) }
+        refreshPatches(from to name)
     }
 
     /** Removes it from the app. A game open with it is patched again without it when the Patches page is left. */
