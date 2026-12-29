@@ -36,7 +36,7 @@ Joshua asked for a download and "what changed" page on GitHub. Ready: `CHANGELOG
 Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APKs and start on the emulator, each installed over the previous one; a file in the app's storage survives the update.
 The signing key exists (Joshua, 2026-12-01). Joshua wants 1.0.0 as the main download. Publishing waits for an OK in words.
 
-## 1.6.0 Play in Pokemulator - status (2026-12-29, not released)
+## 1.6.0 Play in Pokemulator - status (2026-12-29)
 Joshua asked to open a randomized game straight in the emulator, Pokemulator.
 - `Controller.playGame` opens the saved file itself with `ACTION_VIEW`, sent only to Pokemulator with read access to that one file. No new permission: `<queries>` in the manifest only lets the app see whether Pokemulator is installed, which decides if the button shows.
 - Needs the Pokemulator version that accepts games from other apps. An older one gives a message to update it.
