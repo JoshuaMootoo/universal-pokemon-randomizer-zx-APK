@@ -36,6 +36,13 @@ Joshua asked for a download and "what changed" page on GitHub. Ready: `CHANGELOG
 Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APKs and start on the emulator, each installed over the previous one; a file in the app's storage survives the update.
 The signing key exists (Joshua, 2026-12-01). Joshua wants 1.0.0 as the main download. Publishing waits for an OK in words.
 
+## 1.6.0 Play in Pokemulator - status (2026-12-29)
+Joshua asked to open a randomized game straight in the emulator, Pokemulator.
+- `Controller.playGame` opens the saved file itself with `ACTION_VIEW`, sent only to Pokemulator with read access to that one file. No new permission: `<queries>` in the manifest only lets the app see whether Pokemulator is installed, which decides if the button shows.
+- Needs the Pokemulator version that accepts games from other apps. An older one gives a message to update it.
+- Tested on the emulator (Android 11) with imitation GBA and DS games put in place of a saved result: opened in Pokemulator, button hidden without it, message with an old version. Unit tests pass. No file in `src/` changed.
+- NOT VERIFIED: a real randomized game, a phone, large DS games. Joshua can check by randomizing a game with both new versions installed and tapping "Play in Pokemulator".
+
 ## 1.5.0 patches folder — status (2026-12-26)
 Joshua: choosing a folder makes an empty folder for each game, and the folders inside those are patch groups, made in the app or in a file explorer.
 - `PatchLibrary` is the interface the screens use. `PatchStore` (in the app, as before) and `FolderPatches` (the patches folder) implement it. The folder is the only list: the app keeps just the drag order (`files/patch-order/`).

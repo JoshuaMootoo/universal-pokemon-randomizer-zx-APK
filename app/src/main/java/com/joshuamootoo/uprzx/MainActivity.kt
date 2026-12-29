@@ -6,6 +6,7 @@
 package com.joshuamootoo.uprzx
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -151,6 +152,12 @@ private fun Home(c: Controller) {
         send.clipData = android.content.ClipData.newRawUri("", uri)
         context.startActivity(Intent.createChooser(send, "Share"))
     }
+    LaunchedEffect(s.play) {
+        val uri = s.play ?: return@LaunchedEffect
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/octet-stream").setPackage(POKEMULATOR)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        c.playOpened(try { context.startActivity(view); true } catch (_: ActivityNotFoundException) { false })
+    }
     /** "" = home, otherwise the title of the options section on screen. */
     var page by rememberSaveable { mutableStateOf("") }
     // A patched game the randomizer cannot read has no options, but its Patches page stays open.
@@ -222,6 +229,7 @@ private fun Home(c: Controller) {
                         OutlinedButton({ copyText(context, "Race check value", it) }) { Text("Copy the check value") }
                     }
                     if (r.file != null) {
+                        if (r.playable && s.pokemulatorInstalled) PickButton("Play in Pokemulator", { c.playGame() }, Modifier.fillMaxWidth(), idle)
                         PickButton("Share this game", { c.shareGame() }, Modifier.fillMaxWidth(), idle)
                         Text("For moving it to your own devices. To play the same game with other people, share the preset: it contains " +
                             "no game data.", style = MaterialTheme.typography.bodySmall)
