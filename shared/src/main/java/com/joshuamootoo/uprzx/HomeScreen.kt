@@ -121,6 +121,7 @@ private fun Home(c: Controller) {
     fun start() { if (s.batch.enabled || s.preset != null) c.startJob(null) else (Names.parseSeed(seedText) as? Names.SeedInput.Ok)?.let { c.startJob(it.seed) } }
     val randomize = rememberStart(::start)
     val share = rememberShare()
+    val play = rememberPlay()
     val shareReport = rememberShareReport()
 
     var saving by rememberSaveable { mutableStateOf(false) }
@@ -129,6 +130,7 @@ private fun Home(c: Controller) {
         c.shareOpened()
         share(uri)
     }
+    LaunchedEffect(s.play) { s.play?.let { c.playOpened(play(it)) } }
     /** "" = home, otherwise the title of the options section on screen. */
     var page by rememberSaveable { mutableStateOf("") }
     // A patched game the randomizer cannot read has no options, but its Patches page stays open.
@@ -203,6 +205,7 @@ private fun Home(c: Controller) {
                         OutlinedButton({ copy("Race check value", it) }) { Text("Copy the check value") }
                     }
                     if (r.file != null) {
+                        if (r.playable && s.pokemulatorInstalled) PickButton("Play in Pokemulator", { c.playGame() }, Modifier.across(), idle)
                         PickButton(Words.SHARE_GAME, { c.shareGame() }, Modifier.across(), idle)
                         if (Words.CAN_SHARE) Text("For moving it to your own devices. To play the same game with other people, share the preset: it contains " +
                             "no game data.", style = MaterialTheme.typography.bodySmall)

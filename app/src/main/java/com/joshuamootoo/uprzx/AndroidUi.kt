@@ -8,6 +8,7 @@ package com.joshuamootoo.uprzx
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -140,6 +141,20 @@ internal fun rememberShare(): (FileRef) -> Unit {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newRawUri("", file.uri)
         context.startActivity(Intent.createChooser(send, "Share"))
+    }
+}
+
+/** Joshua's emulator. */
+internal const val POKEMULATOR = "com.joshuamootoo.pokemulator"
+
+/** Opens a game in Pokemulator, which may only read that one file. False if it cannot open games from other apps. */
+@Composable
+internal fun rememberPlay(): (FileRef) -> Boolean {
+    val context = LocalContext.current
+    return { file ->
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(file.uri, "application/octet-stream").setPackage(POKEMULATOR)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { context.startActivity(view); true } catch (_: ActivityNotFoundException) { false }
     }
 }
 

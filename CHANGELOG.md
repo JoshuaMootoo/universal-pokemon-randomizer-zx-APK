@@ -8,6 +8,10 @@ All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its ow
 
 - NEW: A Windows version, with the same menus, options, saved settings, patches and results as the Android app. It needs no Java. The sections of a page are next to each other in a wide window, and buttons are smaller than on a phone.
 
+## 1.6.0 (2026-12-29)
+
+- NEW: "Play in Pokemulator", shown after saving when [Pokemulator](https://github.com/JoshuaMootoo/pokemulator) is on the phone, opens the randomized game in it straight away. Pokemulator keeps its own copy. Not for 3DS games or after a batch.
+
 ## 1.5.0 (2026-12-27)
 
 - NEW: A patches folder. Choose a folder in App settings or on a game's Patches page, and the app makes an empty folder in it for each game in your ROMs folder. Put patch files in a game's folder with your phone's file explorer and they show up in the app.

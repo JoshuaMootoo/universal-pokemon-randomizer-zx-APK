@@ -9,6 +9,7 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
@@ -103,6 +104,7 @@ class AndroidPlatform(private val app: Application) : Platform {
         ContextCompat.startForegroundService(app, Intent(app, RandomizeService::class.java))
     }
 
+    override fun hasPokemulator() = try { app.packageManager.getPackageInfo(POKEMULATOR, 0); true } catch (_: PackageManager.NameNotFoundException) { false }
     override fun shareable(file: File) = FileProvider.getUriForFile(app, app.packageName + ".share", file).ref
 }
 

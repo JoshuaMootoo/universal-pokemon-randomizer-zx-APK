@@ -166,6 +166,10 @@ internal fun rememberShare(): (FileRef) -> Unit = { ref ->
     }
 }
 
+/** Not offered on a PC (DesktopPlatform.hasPokemulator). */
+@Composable
+internal fun rememberPlay(): (FileRef) -> Boolean = { false }
+
 @Composable
 internal fun rememberShareReport(): (String) -> Unit = ::copyToClipboard
 

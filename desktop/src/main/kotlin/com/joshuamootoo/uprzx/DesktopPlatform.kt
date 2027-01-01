@@ -81,6 +81,7 @@ class DesktopPlatform(private val home: File = defaultHome(), private val docume
 
     /** Nothing stops a PC app that is in the background, so the job simply runs. */
     override fun startJob(controller: Controller) = controller.runJob(onStage = {}, onDone = { onJobDone() })
+    override fun hasPokemulator() = false // it is an Android app
     override fun shareable(file: File) = file.ref
 
     companion object {

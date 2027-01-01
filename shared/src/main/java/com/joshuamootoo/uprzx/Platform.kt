@@ -4,7 +4,7 @@
  *
  * Each app also has its own version of these, with the same names, as they are part of its screens:
  *   Words (what the device is called), MenuFonts, BackHandler, Scrollbar, SystemBarIcons, rememberCopy, rememberOpenFile,
- *   rememberOpenFiles, rememberSaveFile, rememberPickFolder, rememberPickHome, rememberShare,
+ *   rememberOpenFiles, rememberSaveFile, rememberPickFolder, rememberPickHome, rememberShare, rememberPlay,
  *   rememberShareReport, rememberStart.
  * Part of "UPR ZX for Android (unofficial)", GPLv3, built on "Universal Pokemon Randomizer ZX"
  * by Dabomstew, Ajarmar and contributors.
@@ -85,6 +85,8 @@ interface Platform {
 
     /** Calls [Controller.runJob], in a way that lets it finish while the user does something else. */
     fun startJob(controller: Controller)
+    /** Joshua's emulator is there to play a saved game in (rememberPlay). */
+    fun hasPokemulator(): Boolean
     /** A file of the app, in a form rememberShare takes. */
     fun shareable(file: File): FileRef
 }

@@ -37,13 +37,20 @@ Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APK
 The signing key exists (Joshua, 2026-12-01). Joshua wants 1.0.0 as the main download. Publishing waits for an OK in words.
 
 ## Windows version — status (2026-12-27)
-Joshua asked for a Windows version of the 1.5.0 app that shares its code with Android, with smaller buttons and sections from left to right. A zip to try first, an installer later. Nothing is released until Joshua says so.
+Joshua asked for a Windows version of the app that shares its code with Android, with smaller buttons and sections from left to right. A zip to try first, an installer later. Nothing is released until Joshua says so.
 - `shared/` holds every screen and all logic, moved from `app/` with their history. `Platform` is what they need from the system; `AndroidPlatform` and `DesktopPlatform` implement it.
 - `desktop/`: Compose Desktop window. App data in `%LOCALAPPDATA%\UPRZX`, folders in Documents\UPRZX, Windows file dialogs (FileKit), "Show in folder" instead of Share, Esc = Back, one copy at a time, a question before closing during a job.
 - `RomPatcher` lets go of memory-mapped files itself, because Windows does not delete a file that is still mapped.
 - No file in `src/` changed.
 - Checked in the cloud (Linux): core, desktop and Android unit tests; all Android builds; the packaged app opens. GitHub Actions also builds, tests and starts it on Windows.
 - NOT VERIFIED: real games on Windows (`FlowTest`, needs `testroms/`), the Windows file dialogs, the Android app on an emulator or phone after the move to `shared/`, the installer (`:desktop:packageMsi`).
+
+## 1.6.0 Play in Pokemulator - status (2026-12-29)
+Joshua asked to open a randomized game straight in the emulator, Pokemulator.
+- `Controller.playGame` opens the saved file itself with `ACTION_VIEW`, sent only to Pokemulator with read access to that one file. No new permission: `<queries>` in the manifest only lets the app see whether Pokemulator is installed, which decides if the button shows.
+- Needs the Pokemulator version that accepts games from other apps. An older one gives a message to update it.
+- Tested on the emulator (Android 11) with imitation GBA and DS games put in place of a saved result: opened in Pokemulator, button hidden without it, message with an old version. Unit tests pass. No file in `src/` changed.
+- NOT VERIFIED: a real randomized game, a phone, large DS games. Joshua can check by randomizing a game with both new versions installed and tapping "Play in Pokemulator".
 
 ## 1.5.0 patches folder — status (2026-12-26)
 Joshua: choosing a folder makes an empty folder for each game, and the folders inside those are patch groups, made in the app or in a file explorer.

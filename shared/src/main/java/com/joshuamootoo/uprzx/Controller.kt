@@ -56,6 +56,8 @@ data class ResultUi(
     val made: Int = 1, val wanted: Int = 1,
     /** The saved game, for sharing; null for a LayeredFS folder and after a batch. */
     val file: FileRef? = null,
+    /** The kind of game Pokemulator plays: not 3DS. */
+    val playable: Boolean = false,
 )
 
 /** A premade seed that is waiting for its game, or ready. */
@@ -100,6 +102,9 @@ data class UiState(
     val ticked: List<String> = emptyList(),
     /** A file ready for sharing; the screen does it and calls shareOpened. */
     val share: FileRef? = null,
+    /** The same for a game to open in Pokemulator. */
+    val play: FileRef? = null,
+    val pokemulatorInstalled: Boolean = false,
     val options: List<OptionModel.Section> = emptyList(),
     val limit: LimitUi? = null,
     val folderName: String? = null,
@@ -433,6 +438,7 @@ class Controller(private val os: Platform) {
      * names are remembered, so that is quick.
      */
     fun returned() {
+        _state.update { it.copy(pokemulatorInstalled = os.hasPokemulator()) }
         rescanPatches()
         val s = _state.value
         if (s.rom == null && s.romsFolderName != null && !s.libraryScanning) scanLibrary()
@@ -691,13 +697,22 @@ class Controller(private val os: Platform) {
     }
 
     /** Hands over the saved file itself, so nothing is copied: a game can be several GB. */
-    fun shareGame() {
+    fun shareGame() = handOver("Preparing to share", "The game could not be shared.") { copy(share = it) }
+
+    /** Pokemulator makes its own copy, so the file can be moved or deleted afterwards. */
+    fun playGame() = handOver("Opening Pokemulator", "The game could not be opened.") { copy(play = it) }
+
+    private fun handOver(stage: String, failure: String, change: UiState.(FileRef) -> UiState) {
         val r = _state.value.result ?: return
         val file = r.file ?: return
-        submit("Preparing to share", "The game could not be shared.") {
+        submit(stage, failure) {
             if (os.name(file) == null) throw AppException("${r.romName} is no longer in your output folder.")
-            _state.update { it.copy(share = file) }
+            _state.update { it.change(file) }
         }
+    }
+
+    fun playOpened(worked: Boolean) = _state.update {
+        it.copy(play = null, error = if (worked) it.error else ErrorUi("This version of Pokemulator cannot open games from other apps. Update it and try again.", null))
     }
 
     fun savePreset(uri: FileRef) {
@@ -1426,7 +1441,7 @@ class Controller(private val os: Platform) {
                 // As desktop: only a single run that did not come from a premade seed offers them.
                 Presets.shareable(r.settingsString).takeIf { p == null && batch == null },
                 r.preset.takeIf { p == null && batch == null }, made, wanted,
-                r.romKey?.takeIf { batch == null }?.let(::FileRef))
+                r.romKey?.takeIf { batch == null }?.let(::FileRef), playable = !ui.is3DS)
             preset = null
             _state.update { it.copy(result = result, preset = null,
                 notice = carried?.let { c -> "Copied into the patched game: " + listed(c) + ". Everything else is as the hack has it." }) }
