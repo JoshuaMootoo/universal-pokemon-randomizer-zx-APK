@@ -43,7 +43,9 @@ Joshua asked for a Windows version of the app that shares its code with Android,
 - `RomPatcher` lets go of memory-mapped files itself, because Windows does not delete a file that is still mapped.
 - No file in `src/` changed.
 - Checked in the cloud (Linux): core, desktop and Android unit tests; all Android builds; the packaged app opens. GitHub Actions also builds, tests and starts it on Windows.
-- NOT VERIFIED: real games on Windows (`FlowTest`, needs `testroms/`), the Windows file dialogs, the Android app on an emulator or phone after the move to `shared/`, the installer (`:desktop:packageMsi`).
+- Checked on Joshua's PC (2027-01-01): `FlowTest` on all 28 ROMs with none, typical and max, 112 of 112 identical to the baseline (c86554c); the packaged app opens and stays open, about 230 MB of memory.
+- Checked on the emulator (Android 16, 396e0ff): default folders, other folders, options, saved settings, patches, randomizing, sharing, turning the screen, and updating from a debug build of 1.6.0 with everything kept. It found that a picked UPRZX folder was not recognised after the move to `shared/`; fixed in 396e0ff.
+- NOT VERIFIED: clicking through the Windows app and its file dialogs, "Load game update" and "Play in Pokemulator" on Android after the move, Joshua's phone, the installer (`:desktop:packageMsi`).
 
 ## 1.6.0 Play in Pokemulator - status (2026-12-29)
 Joshua asked to open a randomized game straight in the emulator, Pokemulator.
