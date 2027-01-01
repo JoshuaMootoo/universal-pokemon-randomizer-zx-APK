@@ -6,6 +6,7 @@
 package com.joshuamootoo.uprzx
 
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import com.dabomstew.pkrandom.pokemon.Pokemon
 import com.dabomstew.pkrandom.romhandlers.RomHandler
@@ -68,6 +69,24 @@ class ScreensTest {
     private val library = listOf("Pokemon Red (U)" to 1, "Pokemon Crystal (U)" to 2, "Emerald (U)" to 3, "Fire Red (U) 1.0" to 3, "Pokemon Diamond (U)" to 4,
         "Pokemon Platinum (U)" to 4, "Pokemon HeartGold (U)" to 4, "Pokemon Black (U)" to 5, "Pokemon White 2 (U)" to 5, "Pokemon X" to 6, "Pokemon Ultra Sun" to 7)
         .mapIndexed { i, (n, g) -> LibraryGame(FileRef("/$n"), "$n.rom", "", GameId(n, g), List(i % 3) { "Settings $it" }) }
+
+    @Test fun aNameCanBeTypedAndEnteredWithoutTheMouse() = runDesktopComposeUiTest {
+        var saved: String? = null
+        setContent { PcWindow { NameDialog("Rename", "Old", { null }, blocked = false, close = {}) { saved = it } } }
+        val box = onNode(hasSetTextAction())
+        waitForIdle()
+        box.assertIsFocused()
+        box.performTextInput("New")
+        box.performKeyInput { pressKey(Key.Enter) }
+        runOnIdle { assertEquals("New", saved) } // typing replaced the old name
+    }
+
+    @Test fun aSavedFolderCanBeShown() {
+        val c = controller()
+        c.pretend { it.copy(welcomed = true, folderName = "UPRZX/Output", rom = game(6, "Pokemon X", true),
+            result = ResultUi("X", null, "UPRZX/Output", 1, null, emptyList(), null, null, file = FileRef("/X"), isFolder = true)) }
+        window(1180, 820, c) { onNodeWithText("Show in folder").assertExists() }
+    }
 
     @Test fun everyPageOpens() {
         for ((w, h) in listOf(1180 to 820, 1600 to 900, 560 to 760)) {

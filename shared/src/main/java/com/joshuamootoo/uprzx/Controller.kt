@@ -54,8 +54,10 @@ data class ResultUi(
     val settingsString: String?, val preset: ByteArray?,
     /** Batch: how many games were made, of how many. */
     val made: Int = 1, val wanted: Int = 1,
-    /** The saved game, for sharing; null for a LayeredFS folder and after a batch. */
+    /** The saved game, for sharing; null after a batch. */
     val file: FileRef? = null,
+    /** A LayeredFS folder: a PC can show it, but it cannot be shared as one file. */
+    val isFolder: Boolean = false,
     /** The kind of game Pokemulator plays: not 3DS. */
     val playable: Boolean = false,
 )
@@ -1441,7 +1443,7 @@ class Controller(private val os: Platform) {
                 // As desktop: only a single run that did not come from a premade seed offers them.
                 Presets.shareable(r.settingsString).takeIf { p == null && batch == null },
                 r.preset.takeIf { p == null && batch == null }, made, wanted,
-                r.romKey?.takeIf { batch == null }?.let(::FileRef), playable = !ui.is3DS)
+                FileRef(r.romKey).takeIf { batch == null }, r.isFolder, playable = !ui.is3DS)
             preset = null
             _state.update { it.copy(result = result, preset = null,
                 notice = carried?.let { c -> "Copied into the patched game: " + listed(c) + ". Everything else is as the hack has it." }) }

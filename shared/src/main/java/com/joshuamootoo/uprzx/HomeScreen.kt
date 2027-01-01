@@ -204,7 +204,7 @@ private fun Home(c: Controller) {
                             style = MaterialTheme.typography.bodySmall)
                         OutlinedButton({ copy("Race check value", it) }) { Text("Copy the check value") }
                     }
-                    if (r.file != null) {
+                    if (r.file != null && !(r.isFolder && Words.CAN_SHARE)) {
                         if (r.playable && s.pokemulatorInstalled) PickButton("Play in Pokemulator", { c.playGame() }, Modifier.across(), idle)
                         PickButton(Words.SHARE_GAME, { c.shareGame() }, Modifier.across(), idle)
                         if (Words.CAN_SHARE) Text("For moving it to your own devices. To play the same game with other people, share the preset: it contains " +

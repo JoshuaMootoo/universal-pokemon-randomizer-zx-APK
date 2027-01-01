@@ -7,11 +7,18 @@ package com.joshuamootoo.uprzx
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 
 const val SAVED = "Saved settings"
@@ -101,15 +108,25 @@ internal fun SaveDialog(s: UiState, close: () -> Unit, save: (String) -> Unit) =
 @Composable
 internal fun NameDialog(title: String, start: String, note: (String) -> String?, blocked: Boolean, close: () -> Unit,
                         validName: (String) -> Boolean = SettingsStore::validName, ok: (String) -> Unit) {
-    var text by rememberSaveable { mutableStateOf(start) }
+    // All selected, so typing replaces it.
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(start, TextRange(0, start.length))) }
+    val text = field.text
     val message = note(text.trim())
     val valid = validName(text)
+    val ready = valid && !(blocked && message != null)
+    val pc = LocalPc.current
+    val focus = remember { FocusRequester() }
+    if (pc) LaunchedEffect(Unit) { // on a phone it would bring up the keyboard unasked
+        withFrameNanos { } // the dialog is there from the next frame
+        focus.requestFocus()
+    }
     AlertDialog(close, title = { Text(title) },
         text = {
-            OutlinedTextField(text, { text = it }, singleLine = true, label = { Text("Name") },
+            OutlinedTextField(field, { field = it }, Modifier.focusRequester(focus), singleLine = true, label = { Text("Name") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (ready) ok(text.trim()) }),
                 isError = text.isNotBlank() && !valid,
                 supportingText = { Text(if (text.isNotBlank() && !valid) "That name is too long" else message ?: "") })
         },
-        confirmButton = { TextButton({ ok(text.trim()) }, enabled = valid && !(blocked && message != null)) { Text("OK") } },
+        confirmButton = { TextButton({ ok(text.trim()) }, enabled = ready) { Text("OK") } },
         dismissButton = { TextButton(close) { Text("Cancel") } })
 }

@@ -45,7 +45,8 @@ Joshua asked for a Windows version of the app that shares its code with Android,
 - Checked in the cloud (Linux): core, desktop and Android unit tests; all Android builds; the packaged app opens. GitHub Actions also builds, tests and starts it on Windows.
 - Checked on Joshua's PC (2027-01-01): `FlowTest` on all 28 ROMs with none, typical and max, 112 of 112 identical to the baseline (c86554c); the packaged app opens and stays open, about 230 MB of memory.
 - Checked on the emulator (Android 16, 396e0ff): default folders, other folders, options, saved settings, patches, randomizing, sharing, turning the screen, and updating from a debug build of 1.6.0 with everything kept. It found that a picked UPRZX folder was not recognised after the move to `shared/`; fixed in 396e0ff.
-- NOT VERIFIED: clicking through the Windows app and its file dialogs, "Load game update" and "Play in Pokemulator" on Android after the move, Joshua's phone, the installer (`:desktop:packageMsi`).
+- Clicked through the Windows app on Joshua's PC (396e0ff): setting up and changing folders, the Windows dialogs, Red, Emerald, Platinum and X, options, saved settings, patches, saving, "Show in folder", preset files, Esc, window sizes, a second copy, closing during a job, LayeredFS folder. Fixed afterwards: the name box is ready to type in and Enter confirms it; "Show in folder" also after saving a LayeredFS folder.
+- NOT VERIFIED: a real 3DS game update, a full-size 3DS save, LayeredFS ZIP, batch and custom names on Windows; "Load game update" and "Play in Pokemulator" on Android after the move; Joshua's phone; the installer (`:desktop:packageMsi`).
 
 ## 1.6.0 Play in Pokemulator - status (2026-12-29)
 Joshua asked to open a randomized game straight in the emulator, Pokemulator.
