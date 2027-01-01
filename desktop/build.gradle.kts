@@ -63,6 +63,7 @@ compose.desktop {
             windows {
                 iconFile.set(file("icon/uprzx.ico"))
                 menu = true
+                menuGroup = "UPR ZX" // its Start menu folder, "Unknown" otherwise
                 shortcut = true
                 perUserInstall = true
                 upgradeUuid = "6f0f6b63-0d0c-4d4b-9c0f-2f6f4f6d1b57"

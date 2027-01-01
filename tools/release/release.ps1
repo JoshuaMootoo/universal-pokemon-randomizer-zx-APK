@@ -26,7 +26,7 @@ Invoke-Checked "git archive" { & git -C $Repo archive --format=zip -o (Join-Path
 Expand-Archive (Join-Path $work "src.zip") $src
 Set-Content -Encoding ascii (Join-Path $src "local.properties") ("sdk.dir=" + ($Sdk -replace '\\', '/'))
 Push-Location $src
-try { Invoke-Checked "Gradle" { & .\gradlew.bat ":app:assembleRelease" ":core:test" ":app:testDebugUnitTest" "--console=plain" "-q" } } finally { Pop-Location }
+try { Invoke-Checked "Gradle" { & .\gradlew.bat ":app:assembleRelease" ":core:test" ":app:testDebugUnitTest" ":desktop:test" ":desktop:packageMsi" "--console=plain" "-q" } } finally { Pop-Location }
 
 # 3. Sign.
 $unsigned = Join-Path $src "app\build\outputs\apk\release\app-release-unsigned.apk"
@@ -58,20 +58,33 @@ if (-not $TestKey) {
 $hash = (Get-FileHash -Algorithm SHA256 $apk).Hash.ToLower()
 Write-Host "Built $apk`n  commit $sha`n  SHA-256 $hash`n  certificate $cert"
 
+# The Windows installer. It is not signed: that needs a paid certificate. jpackage puts the version in the file name.
+$built = Join-Path $src "desktop\build\compose\binaries\main\msi\UPR ZX-$Version.msi"
+if (-not (Test-Path $built)) { throw "No Windows installer with version $Version was built" }
+$msi = Join-Path $work "UPR-ZX-Windows-v$Version.msi"
+Copy-Item $built $msi
+$msiHash = (Get-FileHash -Algorithm SHA256 $msi).Hash.ToLower()
+Write-Host "Built $msi`n  SHA-256 $msiHash"
+
 # 5. Release notes: how to install, the changelog section, credits, checksum.
 $template = @'
-Download `{APK}` below and open it on your phone (Android 8.0 or newer). The [README](https://github.com/{REPO}#install) has the steps, and the [changelog](https://github.com/{REPO}/blob/master/CHANGELOG.md) lists every version. No ROMs are included.
+- **Android** (8.0 or newer): download `{APK}` below and open it on your phone.
+- **Windows** (10 or 11, 64-bit): download `{MSI}` below and open it. It needs no Java. Windows may warn about an unknown publisher, because the installer is not signed: choose More info, then Run anyway.
+
+The [README](https://github.com/{REPO}#install) has the steps, and the [changelog](https://github.com/{REPO}/blob/master/CHANGELOG.md) lists every version. No ROMs are included.
 
 # Changes
 
 {CHANGES}
 
 ---
-**Unofficial** Android port of [Universal Pokemon Randomizer ZX](https://github.com/Ajarmar/universal-pokemon-randomizer-zx) by Ajarmar and contributors, based on the Universal Pokemon Randomizer by Dabomstew. Please do not report problems with this app to them. Licence: GPLv3. The source code of this version is commit {SHA}, also attached below.
+**Unofficial** version for Android and Windows of [Universal Pokemon Randomizer ZX](https://github.com/Ajarmar/universal-pokemon-randomizer-zx) by Ajarmar and contributors, based on the Universal Pokemon Randomizer by Dabomstew. Please do not report problems with this app to them. Licence: GPLv3. The source code of this version is commit {SHA}, also attached below.
 
-SHA-256 of the APK: `{HASH}`
+SHA-256 of `{APK}`: `{HASH}`
+
+SHA-256 of `{MSI}`: `{MSIHASH}`
 '@
-$notes = $template.Replace("{APK}", (Split-Path $apk -Leaf)).Replace("{REPO}", $RepoName).Replace("{CHANGES}", $section).Replace("{SHA}", $sha).Replace("{HASH}", $hash)
+$notes = $template.Replace("{APK}", (Split-Path $apk -Leaf)).Replace("{REPO}", $RepoName).Replace("{CHANGES}", $section).Replace("{SHA}", $sha).Replace("{HASH}", $hash).Replace("{MSI}", (Split-Path $msi -Leaf)).Replace("{MSIHASH}", $msiHash)
 $notesFile = Join-Path $work "notes.md"
 [IO.File]::WriteAllText($notesFile, ($notes -replace "`r", ""))
 Write-Host "Notes $notesFile"
@@ -81,5 +94,5 @@ if ($Draft) {
     Invoke-Checked "Check that the commit is pushed to master" { & git -C $Repo merge-base --is-ancestor $sha origin/master }
     # 0.x are test versions; from 1.0.0 the newest one is the main download ("Latest") on the releases page.
     $kind = if ($Version.StartsWith("0.")) { "--prerelease" } else { "--latest" }
-    Invoke-Checked "gh release create" { & gh release create "v$Version" $apk --repo $RepoName --draft $kind --target $sha --title "UPR ZX for Android v$Version" --notes-file $notesFile }
+    Invoke-Checked "gh release create" { & gh release create "v$Version" $apk $msi --repo $RepoName --draft $kind --target $sha --title "UPR ZX v$Version for Android and Windows" --notes-file $notesFile }
 }

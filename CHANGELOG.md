@@ -1,12 +1,15 @@
-# Changelog (Android app)
+# Changelog
 
-Every version of UPR ZX for Android (unofficial), newest first. Downloads are on the [releases page](https://github.com/JoshuaMootoo/universal-pokemon-randomizer-zx-APK/releases).
+Every version of UPR ZX for Android and for Windows (unofficial), newest first. Windows starts at 1.7.0. Downloads are on the [releases page](https://github.com/JoshuaMootoo/universal-pokemon-randomizer-zx-APK/releases).
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
-## Unreleased
+## 1.7.0 (2027-01-01)
 
-- NEW: A Windows version, with the same menus, options, saved settings, patches and results as the Android app. It needs no Java. The sections of a page are next to each other in a wide window, and buttons are smaller than on a phone.
+- NEW: A Windows version, with the same menus, options, saved settings, patches and results as the Android app. It needs no Java.
+- On a PC the sections of a page are next to each other, buttons are smaller than on a phone, and the option categories are always in sight.
+- On a PC, "Show in folder" opens File Explorer at the finished game. Saved settings and preset files can be exported on one device and imported on the other.
+- The Android app looks and works as before. It now shares its code with the Windows version, so new features can come to both.
 
 ## 1.6.0 (2026-12-29)
 
