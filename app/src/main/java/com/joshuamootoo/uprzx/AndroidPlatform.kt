@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.StatFs
+import android.provider.DocumentsContract
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -46,7 +47,9 @@ class AndroidPlatform(private val app: Application) : Platform {
         Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
     override fun freeBytes(dir: File) = StatFs(dir.path).availableBytes
 
-    override fun name(file: FileRef) = Saf.displayName(resolver, file.uri)
+    /** A folder as the picker gives it (a tree) has no name itself: the folder in it does. */
+    override fun name(file: FileRef) =
+        Saf.displayName(resolver, if (DocumentsContract.isTreeUri(file.uri)) Saf.folderDocument(file.uri) else file.uri)
     override fun size(file: FileRef) = try {
         resolver.openFileDescriptor(file.uri, "r")?.use { it.statSize } ?: -1L
     } catch (_: Exception) {
