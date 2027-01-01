@@ -7,20 +7,10 @@
  */
 package com.joshuamootoo.uprzx
 
-import android.app.Application
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.net.Uri
-import android.os.Build
-import android.os.StatFs
-import android.provider.DocumentsContract
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
+import androidx.compose.ui.graphics.ImageBitmap
 import com.dabomstew.pkrandom.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,14 +30,9 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 
-class UprzxApp : Application() {
-    /** Created on first use (by the screen or the service), not by the on-device tests, which drive the engine themselves. */
-    val controller by lazy { Controller(this) }
-}
-
 data class RomUi(
     val fileName: String, val name: String, val code: String, val generation: Int, val support: String,
-    val valid: Boolean, val mascot: Bitmap?, val is3DS: Boolean, val updateVersion: String?,
+    val valid: Boolean, val mascot: ImageBitmap?, val is3DS: Boolean, val updateVersion: String?,
     /** Patches applied to this copy of the ROM, in order (1.2.0). */
     val patches: List<String> = emptyList(),
     /** False for a patched game the engine cannot read and no hack method covers: it can only be saved patched. */
@@ -69,14 +54,13 @@ data class ResultUi(
     val settingsString: String?, val preset: ByteArray?,
     /** Batch: how many games were made, of how many. */
     val made: Int = 1, val wanted: Int = 1,
-    /** The saved game, for sharing; null for a LayeredFS folder and after a batch. */
-    val file: Uri? = null,
+    /** The saved game, for sharing; null after a batch. */
+    val file: FileRef? = null,
+    /** A LayeredFS folder: a PC can show it, but it cannot be shared as one file. */
+    val isFolder: Boolean = false,
     /** The kind of game Pokemulator plays: not 3DS. */
     val playable: Boolean = false,
 )
-
-/** Joshua's emulator. */
-const val POKEMULATOR = "com.joshuamootoo.pokemulator"
 
 /** A premade seed that is waiting for its game, or ready. */
 data class PresetUi(val seed: Long, val romName: String, val warning: String?, val ready: Boolean)
@@ -118,10 +102,10 @@ data class UiState(
      * leaving the page, when they are used.
      */
     val ticked: List<String> = emptyList(),
-    /** A file ready for Android's share sheet; the screen opens it and calls shareOpened. */
-    val share: Uri? = null,
+    /** A file ready for sharing; the screen does it and calls shareOpened. */
+    val share: FileRef? = null,
     /** The same for a game to open in Pokemulator. */
-    val play: Uri? = null,
+    val play: FileRef? = null,
     val pokemulatorInstalled: Boolean = false,
     val options: List<OptionModel.Section> = emptyList(),
     val limit: LimitUi? = null,
@@ -160,16 +144,22 @@ enum class DefaultFolder(val folder: String) {
     val shown get() = "$DEFAULT_HOME/$folder"
 }
 
+/** A file name for the order list of a game's folder: "%20" for a space and so on, as Android's Uri.encode, which 1.5.0 used. */
+internal fun orderName(folder: String): String = folder.toByteArray().joinToString("") { b ->
+    val c = b.toInt().toChar()
+    if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c in "_-!.~'()*") "$c" else "%%%02X".format(b)
+}
+
 private const val SEPARATE_FOLDERS = "The ROMs folder and the patches folder must be different folders, because the app never changes " +
-    "anything in your ROMs folder. You can make a new folder for patches in Android's folder picker."
+    "anything in your ROMs folder. ${Words.NEW_FOLDER}"
 
 /** Load failures of a patched game that leave it open for saving (the hack changed what the engine reads). */
 private val UNREADABLE = setOf(EngineException.Kind.LOAD_FAILED, EngineException.Kind.UNSUPPORTED, EngineException.Kind.UNREADABLE,
     EngineException.Kind.TOO_SHORT)
 
-class Controller(private val app: Application) {
+class Controller(private val os: Platform) {
     private val engineThread = Executors.newSingleThreadExecutor { r -> Thread(null, r, "uprzx-engine", 16L shl 20) }
-    private val prefs = app.getSharedPreferences("app", Context.MODE_PRIVATE)
+    private val prefs = os.prefs
     private val _state = MutableStateFlow(UiState(theme = prefs.getString("theme", null), menuStyle = prefs.getString("menuStyle", null),
         brightness = Brightness.entries.firstOrNull { it.name == prefs.getString("brightness", null) } ?: Brightness.AUTO,
         outputKind = OutputKind.entries.firstOrNull { it.name == prefs.getString("outputKind", null) } ?: OutputKind.FILE,
@@ -179,27 +169,25 @@ class Controller(private val app: Application) {
     val names = NamesDraft()
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    private val workDir = File(app.noBackupFilesDir, "work")
+    private val workDir = File(os.workDir, "work")
     private val romDir = File(workDir, "rom")
     private val outDir = File(workDir, "out")
     private val settingsFile = File(workDir, "settings.rnqs")
-    private val store = SettingsStore(File(app.filesDir, "settings"))
+    private val store = SettingsStore(File(os.filesDir, "settings"))
     /** Patches, one folder per game like saved settings (1.3.0, Joshua). */
-    private val patchRoot = File(app.filesDir, "patches")
+    private val patchRoot = File(os.filesDir, "patches")
     /** The open game's patches; before a game is open, an empty list (workDir is cleared at start). */
     private var patchStore: PatchLibrary = PatchStore(File(workDir, "no-game"))
     /** The open game before patching, whose patch list is shown. */
     private var currentGame: String? = null
     /** Game updates, one per game code, kept until unloaded (desktop remembers their paths instead). */
-    private val updateDir = File(app.noBackupFilesDir, "updates")
-    private val marker = File(app.noBackupFilesDir, "job.running")
-    private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    private val resolver get() = app.contentResolver
+    private val updateDir = File(os.workDir, "updates")
+    private val marker = File(os.workDir, "job.running")
 
     // Engine thread only:
     private var romFile: File? = null
     /** Where the open ROM came from: patching starts again from it, as the copy in the app may be patched. */
-    private var romUri: Uri? = null
+    private var romUri: FileRef? = null
     /** A hack the engine cannot read (1.2.0): the patched game, its method, and the original game's files for it. */
     private var hackTarget: File? = null
     private var hackProfile: HackTransplant.Profile? = null
@@ -221,7 +209,7 @@ class Controller(private val app: Application) {
     init {
         engineThread.execute {
             try {
-                Engine.initialize(File(app.noBackupFilesDir, "engine"))
+                Engine.initialize(File(os.workDir, "engine"))
                 workDir.deleteRecursively()
                 romDir.mkdirs()
                 outDir.mkdirs()
@@ -242,7 +230,7 @@ class Controller(private val app: Application) {
         var left = false
         for (key in marker.readLines().filter { it.isNotBlank() }) {
             try {
-                if (!SafDoc(resolver, Uri.parse(key), "").delete()) left = true
+                if (!os.doc(FileRef(key), "").delete()) left = true
             } catch (_: Exception) {
                 left = true
             }
@@ -253,23 +241,19 @@ class Controller(private val app: Application) {
             else " No incomplete files were kept."
     }
 
-    private fun folderUri(): Uri? = prefs.getString("folder", null)?.let { Uri.parse(it) }
+    private fun folderUri(): FileRef? = prefs.getString("folder", null)?.let (::FileRef)
 
-    private fun romsUri(): Uri? = prefs.getString("romsFolder", null)?.let { Uri.parse(it) }
+    private fun romsUri(): FileRef? = prefs.getString("romsFolder", null)?.let (::FileRef)
 
     private fun restoreRomsFolder(): String? {
         val uri = romsUri() ?: return null
-        if (!held(uri, write = false)) return null
-        return Saf.folderName(resolver, uri)
-    }
-
-    private fun held(folder: Uri, write: Boolean) = Saf.grant(folder).let { g ->
-        resolver.persistedUriPermissions.any { it.uri == g && if (write) it.isWritePermission else it.isReadPermission }
+        if (!os.hasAccess(uri, write = false)) return null
+        return os.folderName(uri)
     }
 
     /** Listing a folder and reading the start of each file, on its own thread so the randomizer is never kept waiting. */
     private val libraryThread = Executors.newSingleThreadExecutor { r -> Thread(null, r, "uprzx-library") }
-    private val libraryCache = File(app.noBackupFilesDir, "library.tsv")
+    private val libraryCache = File(os.workDir, "library.tsv")
 
     fun scanLibrary() {
         if (_state.value.romsFolderName == null) {
@@ -280,7 +264,7 @@ class Controller(private val app: Application) {
         _state.update { it.copy(libraryScanning = true) }
         libraryThread.execute {
             val games = try {
-                GameLibrary.scan(resolver, uri, libraryCache) { store.list(it) }
+                GameLibrary.scan(os, uri, libraryCache) { store.list(it) }
             } catch (_: Exception) {
                 null // the folder went away: the list says so
             }
@@ -295,18 +279,18 @@ class Controller(private val app: Application) {
         s.copy(library = s.library.map { g -> g.copy(saved = g.game?.let { store.list(it.name) } ?: emptyList()) })
     }
 
-    fun chooseRomsFolder(uri: Uri) = submit("Opening the folder", "That folder could not be used.") {
-        if (Saf.same(uri, patchesUri())) throw AppException(SEPARATE_FOLDERS)
-        resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    fun chooseRomsFolder(uri: FileRef) = submit("Opening the folder", "That folder could not be used.") {
+        if (os.same(uri, patchesUri())) throw AppException(SEPARATE_FOLDERS)
+        os.keepAccess(uri, write = false)
         useRomsFolder(uri)
     }
 
-    private fun useRomsFolder(uri: Uri) {
-        if (Saf.same(uri, patchesUri())) throw AppException(SEPARATE_FOLDERS)
+    private fun useRomsFolder(uri: FileRef) {
+        if (os.same(uri, patchesUri())) throw AppException(SEPARATE_FOLDERS)
         val old = romsUri()
-        prefs.edit().putString("romsFolder", uri.toString()).apply()
+        prefs.edit().putString("romsFolder", uri.key).apply()
         release(old)
-        _state.update { it.copy(romsFolderName = Saf.folderName(resolver, uri) ?: "Chosen folder") }
+        _state.update { it.copy(romsFolderName = os.folderName(uri) ?: "Chosen folder") }
         libraryCache.delete()
         scanLibrary()
     }
@@ -320,53 +304,32 @@ class Controller(private val app: Application) {
     }
 
     /** Gives back the access to a folder no longer chosen, except what it is still needed for: one folder can have two uses. */
-    private fun release(old: Uri?) {
-        val grant = Saf.grant(old ?: return)
-        fun uses(folder: Uri?) = folder != null && Saf.grant(folder) == grant
-        if (uses(folderUri()) || uses(patchesUri())) return
-        val held = resolver.persistedUriPermissions.firstOrNull { it.uri == grant } ?: return
-        val flags = (if (held.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0) or
-            (if (held.isReadPermission && !uses(romsUri())) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0)
-        if (flags != 0) try { resolver.releasePersistableUriPermission(grant, flags) } catch (_: SecurityException) { }
+    private fun release(old: FileRef?) {
+        if (old != null) os.releaseAccess(old, listOfNotNull(folderUri(), patchesUri()), romsUri())
     }
 
-    // --- Documents/UPRZX (1.5.0, Joshua): the app makes the folders, and Android asks the user to allow it once. ---
+    // --- Documents/UPRZX (1.5.0, Joshua): the app makes the folders. Android asks the user to allow it once. ---
 
     /** The UPRZX folder, if the app may still write in it. */
-    private fun homeUri(): Uri? = prefs.getString("home", null)?.let { Uri.parse(it) }
-        ?.takeIf { held(it, write = true) && Saf.displayName(resolver, Saf.folderDocument(it)) != null }
+    private fun homeUri(): FileRef? = prefs.getString("home", null)?.let(::FileRef)
+        ?.takeIf { os.hasAccess(it, write = true) && os.folderName(it) != null } ?: os.makeHome()
 
     fun hasHome(): Boolean = homeUri() != null
-
-    /**
-     * Where Android's folder picker should open: in Documents/UPRZX, made here, so the user only has to allow it. Android 11
-     * and later let an app make a folder in Documents, but not read what others put in it. Before that it opens at Documents,
-     * and the folder is made after the user's OK.
-     */
-    fun homeHint(): Uri {
-        val documents = android.os.Environment.DIRECTORY_DOCUMENTS
-        @Suppress("DEPRECATION")
-        val home = File(android.os.Environment.getExternalStoragePublicDirectory(documents), DEFAULT_HOME)
-        val made = try { home.mkdirs() || home.isDirectory } catch (_: SecurityException) { false }
-        return DocumentsContract.buildDocumentUri("com.android.externalstorage.documents",
-            "primary:$documents" + if (made) "/$DEFAULT_HOME" else "")
-    }
 
     /**
      * Makes and uses the default folders in [which]. [picked]: what the user allowed just now, UPRZX itself or the folder to
      * make it in; null when UPRZX is in use already. Nothing is moved out of folders used before, except patches in the app.
      */
-    fun useDefaults(picked: Uri?, which: Set<DefaultFolder>) = submit("Setting up your folders", "The folders could not be set up.") {
-        if (picked != null) resolver.takePersistableUriPermission(picked,
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    fun useDefaults(picked: FileRef?, which: Set<DefaultFolder>) = submit("Setting up your folders", "The folders could not be set up.") {
+        if (picked != null) os.keepAccess(picked, write = true)
         val made = try {
             val start = picked ?: homeUri() ?: throw AppException("The $DEFAULT_HOME folder cannot be found. Try again to make a new one.")
-            val top = SafNode.root(resolver, start)
+            val top = os.node(start)
             fun folder(parent: PatchNode, name: String) =
-                (parent.children().firstOrNull { it.isDir && it.name.equals(name, true) } ?: parent.createDir(name)) as SafNode
-            val home = if (Saf.displayName(resolver, Saf.folderDocument(start)).equals(DEFAULT_HOME, true)) top else folder(top, DEFAULT_HOME)
-            prefs.edit().putString("home", home.uri.toString()).apply()
-            which.associateWith { folder(home, it.folder).uri }
+                parent.children().firstOrNull { it.isDir && it.name.equals(name, true) } ?: parent.createDir(name)
+            val home = if (os.name(start).equals(DEFAULT_HOME, true)) top else folder(top, DEFAULT_HOME)
+            prefs.edit().putString("home", home.id).apply()
+            which.associateWith { FileRef(folder(home, it.folder).id) }
         } catch (t: Throwable) {
             release(picked) // unless it was in use already
             throw t
@@ -382,19 +345,19 @@ class Controller(private val app: Application) {
 
     // --- The patches folder (1.5.0, Joshua): a folder per game, whose folders are the patch groups. ---
 
-    private fun patchesUri(): Uri? = prefs.getString("patchesFolder", null)?.let { Uri.parse(it) }
+    private fun patchesUri(): FileRef? = prefs.getString("patchesFolder", null)?.let (::FileRef)
 
     private fun restorePatchesFolder() {
         val uri = patchesUri() ?: return
-        val name = if (held(uri, write = true)) Saf.folderName(resolver, uri) else null
+        val name = if (os.hasAccess(uri, write = true)) os.folderName(uri) else null
         _state.update { it.copy(patchesFolderName = name, patchesFolderLost = name == null) }
     }
 
     private fun patchesRoot(): PatchNode? =
-        if (_state.value.patchesFolderName == null) null else patchesUri()?.let { SafNode.root(resolver, it) }
+        if (_state.value.patchesFolderName == null) null else patchesUri()?.let(os::node)
 
     private fun folderPatches(root: PatchNode, game: String) =
-        FolderPatches(root, game, workDir, File(app.filesDir, "patch-order/" + Uri.encode(FolderPatches.folderName(game)) + ".txt"))
+        FolderPatches(root, game, workDir, File(os.filesDir, "patch-order/" + orderName(FolderPatches.folderName(game)) + ".txt"))
 
     /** Where this game's patches are. A patches folder that cannot be read does not keep the game from opening. */
     private fun patchesOf(game: String): PatchLibrary {
@@ -420,17 +383,17 @@ class Controller(private val app: Application) {
         FolderPatches.gameFolders(root, games.mapNotNull { it.game?.name })
     }
 
-    fun choosePatchesFolder(uri: Uri) = submit("Preparing the patches folder", "That folder could not be used.") {
-        if (Saf.same(uri, romsUri())) throw AppException(SEPARATE_FOLDERS)
-        resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    fun choosePatchesFolder(uri: FileRef) = submit("Preparing the patches folder", "That folder could not be used.") {
+        if (os.same(uri, romsUri())) throw AppException(SEPARATE_FOLDERS)
+        os.keepAccess(uri, write = true)
         val text = usePatchesFolder(uri)
         _state.update { it.copy(notice = text) }
     }
 
     /** Returns what to tell the user. */
-    private fun usePatchesFolder(uri: Uri): String {
-        if (Saf.same(uri, romsUri())) throw AppException(SEPARATE_FOLDERS)
-        val root = SafNode.root(resolver, uri)
+    private fun usePatchesFolder(uri: FileRef): String {
+        if (os.same(uri, romsUri())) throw AppException(SEPARATE_FOLDERS)
+        val root = os.node(uri)
         val games = _state.value.library.mapNotNull { it.game?.name }.distinct()
         try {
             FolderPatches.gameFolders(root, games)
@@ -439,9 +402,9 @@ class Controller(private val app: Application) {
             throw t
         }
         val old = patchesUri()
-        prefs.edit().putString("patchesFolder", uri.toString()).apply()
+        prefs.edit().putString("patchesFolder", uri.key).apply()
         release(old)
-        val name = Saf.folderName(resolver, uri) ?: "Chosen folder"
+        val name = os.folderName(uri) ?: "Chosen folder"
         // In use from here on, so patches moved before a failure are still seen.
         _state.update { it.copy(patchesFolderName = name, patchesFolderLost = false) }
         val moved = try {
@@ -477,8 +440,7 @@ class Controller(private val app: Application) {
      * names are remembered, so that is quick.
      */
     fun returned() {
-        val installed = try { app.packageManager.getPackageInfo(POKEMULATOR, 0); true } catch (_: PackageManager.NameNotFoundException) { false }
-        _state.update { it.copy(pokemulatorInstalled = installed) }
+        _state.update { it.copy(pokemulatorInstalled = os.hasPokemulator()) }
         rescanPatches()
         val s = _state.value
         if (s.rom == null && s.romsFolderName != null && !s.libraryScanning) scanLibrary()
@@ -517,8 +479,8 @@ class Controller(private val app: Application) {
 
     private fun restoreFolder(): String? {
         val uri = folderUri() ?: return null
-        if (!held(uri, write = true)) return null
-        return Saf.folderName(resolver, uri) // null if the folder was deleted: choose again
+        if (!os.hasAccess(uri, write = true)) return null
+        return os.folderName(uri) // null if the folder was deleted: choose again
     }
 
     /** Claims the engine for one task; false if something is already running. */
@@ -587,15 +549,11 @@ class Controller(private val app: Application) {
         _state.update { it.copy(stopping = true) }
     }
 
-    val version: String get() = try {
-        app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "?"
-    } catch (_: Exception) {
-        "?"
-    }
+    val version: String get() = os.version
 
     private fun showNames() {
         val texts = CustomNames.texts()
-        main.post {
+        os.onMain {
             texts.forEachIndexed { i, t -> names.texts[i].value = t }
             names.changed = false
             names.loaded = true
@@ -606,7 +564,7 @@ class Controller(private val app: Application) {
         try {
             showNames()
         } catch (e: Exception) {
-            main.post { names.loaded = true } // the lists stay empty and can be filled again
+            os.onMain { names.loaded = true } // the lists stay empty and can be filled again
             throw AppException("Your custom names file is for a different randomizer version or otherwise corrupt.", e)
         }
     }
@@ -620,7 +578,7 @@ class Controller(private val app: Application) {
         }
     }
 
-    fun importNames(uri: Uri) = submit("Reading the names", "The custom names file could not be read.") {
+    fun importNames(uri: FileRef) = submit("Reading the names", "The custom names file could not be read.") {
         val data = open(uri).use { Streams.head(it, CustomNames.MAX_BYTES + 1) }
         try {
             if (data.size > CustomNames.MAX_BYTES) throw IOException("too big")
@@ -633,7 +591,7 @@ class Controller(private val app: Application) {
         _state.update { it.copy(notice = "Custom names imported.") }
     }
 
-    fun exportNames(uri: Uri) = submit("Exporting the names", "The custom names could not be exported.") {
+    fun exportNames(uri: FileRef) = submit("Exporting the names", "The custom names could not be exported.") {
         val temp = File(outDir, "customnames.rncn")
         try {
             temp.writeBytes(CustomNames.bytes())
@@ -674,10 +632,10 @@ class Controller(private val app: Application) {
     /** The options on screen as a string, for copying. */
     fun settingsString(ready: (String) -> Unit) = engineThread.execute {
         val text = try { model?.settings()?.let { Presets.shareable(it.toString()) } } catch (_: Exception) { null }
-        if (text != null) main.post { ready(text) }
+        if (text != null) os.onMain { ready(text) }
     }
 
-    fun choosePreset(uri: Uri, done: () -> Unit) = submit("Reading the preset", "The preset file could not be read.") {
+    fun choosePreset(uri: FileRef, done: () -> Unit) = submit("Reading the preset", "The preset file could not be read.") {
         val data = open(uri).use { Streams.head(it, CustomNames.MAX_BYTES + 70_000) }
         usePreset(done) { Presets.read(data) }
     }
@@ -694,7 +652,7 @@ class Controller(private val app: Application) {
         }
         preset = p
         _state.update { it.copy(result = null, preset = PresetUi(p.seed, p.romName, p.warning?.let(Names::plain), false)) }
-        main.post(done)
+        os.onMain(done)
         if (romFile != null) applyPreset()
     }
 
@@ -733,10 +691,10 @@ class Controller(private val app: Application) {
         val r = _state.value.result ?: return
         val bytes = r.preset ?: return
         submit("Preparing to share", "The preset could not be shared.") {
-            val dir = File(app.cacheDir, "share").apply { deleteRecursively(); mkdirs() }
+            val dir = os.shareDir.apply { deleteRecursively(); mkdirs() }
             val f = File(dir, SettingsStore.exportName(r.romName.substringBeforeLast('.')).removeSuffix(".rnqs") + ".rndp")
             f.writeBytes(bytes)
-            _state.update { it.copy(share = FileProvider.getUriForFile(app, app.packageName + ".share", f)) }
+            _state.update { it.copy(share = os.shareable(f)) }
         }
     }
 
@@ -746,11 +704,11 @@ class Controller(private val app: Application) {
     /** Pokemulator makes its own copy, so the file can be moved or deleted afterwards. */
     fun playGame() = handOver("Opening Pokemulator", "The game could not be opened.") { copy(play = it) }
 
-    private fun handOver(stage: String, failure: String, change: UiState.(Uri) -> UiState) {
+    private fun handOver(stage: String, failure: String, change: UiState.(FileRef) -> UiState) {
         val r = _state.value.result ?: return
         val file = r.file ?: return
         submit(stage, failure) {
-            if (Saf.displayName(resolver, file) == null) throw AppException("${r.romName} is no longer in your output folder.")
+            if (os.name(file) == null) throw AppException("${r.romName} is no longer in your output folder.")
             _state.update { it.change(file) }
         }
     }
@@ -759,7 +717,7 @@ class Controller(private val app: Application) {
         it.copy(play = null, error = if (worked) it.error else ErrorUi("This version of Pokemulator cannot open games from other apps. Update it and try again.", null))
     }
 
-    fun savePreset(uri: Uri) {
+    fun savePreset(uri: FileRef) {
         val bytes = _state.value.result?.preset ?: return
         submit("Saving the preset", "The preset could not be saved.") {
             val temp = File(outDir, "preset.rndp")
@@ -775,29 +733,28 @@ class Controller(private val app: Application) {
 
     fun dismissNotice() = _state.update { it.copy(notice = null) }
 
-    fun chooseFolder(uri: Uri) = submit("Opening the folder", "That folder could not be used.") {
-        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        resolver.takePersistableUriPermission(uri, flags)
+    fun chooseFolder(uri: FileRef) = submit("Opening the folder", "That folder could not be used.") {
+        os.keepAccess(uri, write = true)
         useOutputFolder(uri)
     }
 
-    private fun useOutputFolder(uri: Uri) {
+    private fun useOutputFolder(uri: FileRef) {
         val old = folderUri()
-        prefs.edit().putString("folder", uri.toString()).apply()
+        prefs.edit().putString("folder", uri.key).apply()
         release(old)
-        val name = Saf.folderName(resolver, uri) ?: "Chosen folder"
+        val name = os.folderName(uri) ?: "Chosen folder"
         _state.update { it.copy(folderName = name) }
         welcomeDone() // if the folder is deleted later, the main screen says so instead of the first start's page
     }
 
-    fun chooseRom(uri: Uri) = submit("Copying the ROM", "The ROM could not be loaded.") { openRom(uri) }
+    fun chooseRom(uri: FileRef) = submit("Copying the ROM", "The ROM could not be loaded.") { openRom(uri) }
 
     /** The options on screen, carried over when the same game is opened again with other patches. */
     private class Carry(val settings: String?, val settingsName: String?, val changed: Boolean, val fromList: Boolean,
                         val importPending: Boolean, val warnings: List<String>)
 
-    private fun openRom(uri: Uri, patches: List<String> = emptyList(), carry: Carry? = null) {
-        val original = Saf.displayName(resolver, uri) ?: "rom.bin"
+    private fun openRom(uri: FileRef, patches: List<String> = emptyList(), carry: Carry? = null) {
+        val original = os.name(uri) ?: "rom.bin"
         val header = open(uri).use { Streams.head(it, 0x104) }
         if (PatchFormat.detect(header) != null) {
             throw AppException("That is a patch file, not a game. Open the game first, then add the patch under Patches on the game's screen.")
@@ -825,16 +782,12 @@ class Controller(private val app: Application) {
         }
         if (carry == null) _state.update { it.copy(saved = emptyList()) }
         romDir.listFiles()?.forEach { it.delete() }
-        val size = try {
-            resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
-        } catch (_: Exception) {
-            -1L
-        }
-        val free = StatFs(romDir.path).availableBytes
+        val size = os.size(uri)
+        val free = os.freeBytes(romDir)
         // A patch writes a second copy before the first is deleted.
         val need = (if (ctr) Names.freeSpaceToOpen3DS(size) else Names.freeSpaceNeeded(size)) + if (patches.isEmpty()) 0 else size
         if (size > 0 && free < need) {
-            throw AppException("Not enough free space: this ROM needs about ${mb(need)} MB free, and the phone has ${mb(free)} MB.")
+            throw AppException("Not enough free space: this ROM needs about ${mb(need)} MB free, and the ${Words.DEVICE} has ${mb(free)} MB.")
         }
         var file = File(romDir, Names.sanitise(original))
         try {
@@ -898,7 +851,7 @@ class Controller(private val app: Application) {
             }
             val i = rom.info()
             val mascot = try {
-                rom.mascot()?.let { Bitmap.createBitmap(it.pixels, it.width, it.height, Bitmap.Config.ARGB_8888) }
+                rom.mascot()?.let { os.picture(it.pixels, it.width, it.height) }
             } catch (_: Exception) {
                 null // decoration only
             }
@@ -949,7 +902,7 @@ class Controller(private val app: Application) {
         null
     }
 
-    private fun keepUnreadable(file: File, uri: Uri, display: String, original: String, patches: List<String>, ctr: Boolean) {
+    private fun keepUnreadable(file: File, uri: FileRef, display: String, original: String, patches: List<String>, ctr: Boolean) {
         val id = identify(file)
         val name = id?.name ?: original.substringBeforeLast('.')
         model = null
@@ -1054,16 +1007,16 @@ class Controller(private val app: Application) {
      * Copies patch files into the app or the patches folder, into [group] if given (1.3.0: several at once). Nothing is applied until chosen.
      * Files that are not patches, or already in the app, are skipped and named in the notice.
      */
-    fun importPatches(uris: List<Uri>, group: String?) = submit("Adding the patches", "The patches could not be added.") {
+    fun importPatches(uris: List<FileRef>, group: String?) = submit("Adding the patches", "The patches could not be added.") {
         val added = mutableListOf<String>()
         val skipped = mutableListOf<String>()
         var single: String? = null // the only file picked, now or already in the app
         val temp = File(outDir, "import.patch")
         try {
             for (uri in uris) {
-                val display = Saf.displayName(resolver, uri) ?: "patch"
+                val display = os.name(uri) ?: "patch"
                 stage("Adding $display")
-                val size = try { resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L } catch (_: Exception) { -1L }
+                val size = os.size(uri)
                 if (size > PatchStore.MAX_SIZE) { skipped += "$display (too large to be a patch)"; continue }
                 try {
                     open(uri).use { input -> temp.outputStream().use { out -> Streams.copyLimited(input, out, PatchStore.MAX_SIZE) } }
@@ -1133,7 +1086,7 @@ class Controller(private val app: Application) {
         _state.update { it.copy(ticked = it.ticked - name) }
     }
 
-    fun exportPatch(name: String, uri: Uri) = submit("Exporting", "The patch could not be exported.") {
+    fun exportPatch(name: String, uri: FileRef) = submit("Exporting", "The patch could not be exported.") {
         val doc = export(patchStore.get(name), uri)
         _state.update { it.copy(notice = "Exported $name to ${doc.name}.") }
     }
@@ -1141,9 +1094,9 @@ class Controller(private val app: Application) {
     fun patchExportName(name: String): String = PatchStore.exportName(name, _state.value.patchList.firstOrNull { it.name == name }?.format)
 
     fun sharePatch(name: String) = submit("Preparing to share", "The patch could not be shared.") {
-        val dir = File(app.cacheDir, "share").apply { deleteRecursively(); mkdirs() }
+        val dir = os.shareDir.apply { deleteRecursively(); mkdirs() }
         val copy = patchStore.get(name).copyTo(File(dir, patchExportName(name)), overwrite = true)
-        _state.update { it.copy(share = FileProvider.getUriForFile(app, app.packageName + ".share", copy)) }
+        _state.update { it.copy(share = os.shareable(copy)) }
     }
 
     /** Saves the patched game, not randomized, into the output folder (Joshua's choice for 1.2.0). */
@@ -1154,7 +1107,7 @@ class Controller(private val app: Application) {
         val file = hackTarget ?: romFile ?: throw AppException("Choose a ROM first.")
         closeLoaded() // the engine reads the file while it is loaded; a fresh load follows when needed
         marker.writeText("")
-        val name = RomJob.saveCopy(file, SafFolder(resolver, folder), Names.savedPatchedName(ui.fileName)) { marker.appendText(it.key + "\n") }
+        val name = RomJob.saveCopy(file, os.output(folder), Names.savedPatchedName(ui.fileName)) { marker.appendText(it.key + "\n") }
         marker.delete()
         _state.update { it.copy(notice = "Saved $name to ${it.folderName}. It is the patched game, not randomized.") }
     }
@@ -1162,21 +1115,17 @@ class Controller(private val app: Application) {
     private fun updateFile(code: String) = File(updateDir, "update_" + code.replace(Regex("[^A-Za-z0-9-]"), "_") + ".cia")
 
     /** Copies a game update into the app, checks that it fits the open game, and applies it. */
-    fun chooseUpdate(uri: Uri) = submit("Copying the game update", "The game update could not be loaded.") {
+    fun chooseUpdate(uri: FileRef) = submit("Copying the game update", "The game update could not be loaded.") {
         val rom = _state.value.rom ?: throw AppException("Choose a ROM first.")
-        val display = Saf.displayName(resolver, uri) ?: "update.cia"
+        val display = os.name(uri) ?: "update.cia"
         val target = updateFile(rom.code)
         updateDir.mkdirs()
         // Same name in another folder, so the engine's temporary folder never collides with the ROM's.
         val candidate = File(outDir, target.name)
         try {
-            val size = try {
-                resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
-            } catch (_: Exception) {
-                -1L
-            }
-            val free = StatFs(outDir.path).availableBytes
-            if (size > free) throw AppException("Not enough free space: this update needs ${mb(size)} MB, and the phone has ${mb(free)} MB.")
+            val size = os.size(uri)
+            val free = os.freeBytes(outDir)
+            if (size > free) throw AppException("Not enough free space: this update needs ${mb(size)} MB, and the ${Words.DEVICE} has ${mb(free)} MB.")
             open(uri).use { input -> candidate.outputStream().use { Streams.copyHashing(input, it) } }
             stage("Applying the game update")
             closeLoaded()
@@ -1231,8 +1180,8 @@ class Controller(private val app: Application) {
         else -> s.outputKind
     }
 
-    fun chooseSettings(uri: Uri) = submit("Reading the settings", "The settings file could not be loaded.") {
-        val display = Saf.displayName(resolver, uri) ?: "settings.rnqs"
+    fun chooseSettings(uri: FileRef) = submit("Reading the settings", "The settings file could not be loaded.") {
+        val display = os.name(uri) ?: "settings.rnqs"
         val candidate = File(outDir, "candidate.rnqs")
         try {
             candidate.writeBytes(open(uri).use { Streams.head(it, RomJob.MAX_RNQS + 1) })
@@ -1337,22 +1286,22 @@ class Controller(private val app: Application) {
         }
     }
 
-    fun exportSaved(name: String, uri: Uri) = submit("Exporting", "The settings could not be exported.") {
+    fun exportSaved(name: String, uri: FileRef) = submit("Exporting", "The settings could not be exported.") {
         val doc = export(store.get(game(), name), uri)
         _state.update { it.copy(notice = "Exported $name to ${doc.name}.") }
     }
 
-    /** Hands a copy to Android's share sheet (cache folder only, through FileProvider). */
+    /** Hands over a copy, from the app's own share folder. */
     fun shareSaved(name: String) = submit("Preparing to share", "The settings could not be shared.") {
-        val dir = File(app.cacheDir, "share").apply { deleteRecursively(); mkdirs() }
+        val dir = os.shareDir.apply { deleteRecursively(); mkdirs() }
         val copy = store.get(game(), name).copyTo(File(dir, SettingsStore.exportName(name)), overwrite = true)
-        _state.update { it.copy(share = FileProvider.getUriForFile(app, app.packageName + ".share", copy)) }
+        _state.update { it.copy(share = os.shareable(copy)) }
     }
 
     fun shareOpened() = _state.update { it.copy(share = null) }
 
-    private fun export(file: File, uri: Uri): SafDoc {
-        val doc = SafDoc(resolver, uri, Saf.displayName(resolver, uri) ?: "settings.rnqs")
+    private fun export(file: File, uri: FileRef): OutputDoc {
+        val doc = os.doc(uri, os.name(uri) ?: "settings.rnqs")
         try {
             val sha = file.inputStream().use { input -> doc.openOutput().use { Streams.copyHashing(input, it) } }
             if (doc.openInput().use { Streams.sha256(it) } != sha) throw IOException("the exported file is damaged")
@@ -1408,22 +1357,22 @@ class Controller(private val app: Application) {
     fun setOption(id: String, value: Int) = edit { it.set(id, value) }
     fun setLimit(bits: Int) = edit { it.setLimit(bits) }
 
-    /** Called from the screen. The work runs inside a foreground service, so Android keeps it alive in the background. */
-    fun startJob(context: Context, seed: Long?) {
+    /** Called from the screen. The platform calls [runJob] in turn. */
+    fun startJob(seed: Long?) {
         if (_state.value.rom == null || _state.value.folderName == null || !begin("Starting")) return
         _state.update { it.copy(result = null) }
         engineThread.execute { pendingSeed = seed }
         try {
-            ContextCompat.startForegroundService(context, Intent(context, RandomizeService::class.java))
+            os.startJob(this)
         } catch (e: Exception) {
             jobStartFailed(e)
         }
     }
 
     fun jobStartFailed(e: Exception) =
-        _state.update { it.copy(stage = null, error = error("Android did not allow the job to start.", e)) }
+        _state.update { it.copy(stage = null, error = error(Words.START_FAILED, e)) }
 
-    /** Called by the service once it is in the foreground. */
+    /** Called by the platform; on Android by the service, once it is in the foreground. */
     fun runJob(onStage: (String) -> Unit, onDone: (Boolean) -> Unit) = engineThread.execute {
         var ok = false
         var usedSeed: Long? = null
@@ -1446,11 +1395,11 @@ class Controller(private val app: Application) {
             while (made < wanted && !stopRequested) {
                 val step = if (batch == null) "" else Engine.bundle().getString("GUI.batchRandomizationProgress").format(made + 1, wanted) + ": "
                 if (ui.is3DS) {
-                    val free = StatFs(outDir.path).availableBytes
+                    val free = os.freeBytes(outDir)
                     val need = Names.freeSpaceToRun3DS(romFile!!.length(), kind)
                     if (free < need) {
                         throw AppException("Not enough free space: saving this game as ${kind.label} needs about ${mb(need)} MB free, " +
-                            "and the phone has ${mb(free)} MB.")
+                            "and the ${Words.DEVICE} has ${mb(free)} MB.")
                     }
                 }
                 stage(step + "Reading the ROM")
@@ -1477,7 +1426,7 @@ class Controller(private val app: Application) {
                         throw t
                     }
                 }
-                last = RomJob.run(rom, ui.fileName, prepared, p?.seed ?: pendingSeed.takeIf { batch == null }, outDir, SafFolder(resolver, folderUri()!!),
+                last = RomJob.run(rom, ui.fileName, prepared, p?.seed ?: pendingSeed.takeIf { batch == null }, outDir, os.output(folderUri()!!),
                     onStage = { stage(step + it); onStage(step + it) },
                     onCreated = { marker.appendText(it.key + "\n") },
                     onSeed = { usedSeed = it }, kind = kind,
@@ -1494,7 +1443,7 @@ class Controller(private val app: Application) {
                 // As desktop: only a single run that did not come from a premade seed offers them.
                 Presets.shareable(r.settingsString).takeIf { p == null && batch == null },
                 r.preset.takeIf { p == null && batch == null }, made, wanted,
-                r.romKey?.takeIf { batch == null }?.let(Uri::parse), playable = !ui.is3DS)
+                FileRef(r.romKey).takeIf { batch == null }, r.isFolder, playable = !ui.is3DS)
             preset = null
             _state.update { it.copy(result = result, preset = null,
                 notice = carried?.let { c -> "Copied into the patched game: " + listed(c) + ". Everything else is as the hack has it." }) }
@@ -1534,7 +1483,7 @@ class Controller(private val app: Application) {
         loaded = null
     }
 
-    private fun open(uri: Uri) = resolver.openInputStream(uri) ?: throw IOException("The file could not be opened")
+    private fun open(uri: FileRef) = os.open(uri)
 
     private fun mb(bytes: Long) = bytes / (1024 * 1024)
 
@@ -1544,10 +1493,10 @@ class Controller(private val app: Application) {
             error("The app ran out of memory and nothing was saved. Close and reopen the app, then try again.", t, seed, settings)
         }
         Names.isOutOfSpace(t) ->
-            error("The phone ran out of storage space, so nothing was saved. Free some space and try again.", t, seed, settings)
+            error("The ${Words.DEVICE} ran out of storage space, so nothing was saved. Free some space and try again.", t, seed, settings)
         // The app closes its own ROM first, so this is the on-device test running in the same process.
         t is EngineException && t.kind == EngineException.Kind.BUSY ->
-            error("The randomizer is in use, probably by a phone test. Wait for it to finish, then try again.", t, seed, settings)
+            error("The randomizer is in use, probably by a test. Wait for it to finish, then try again.", t, seed, settings)
         t is AppException && t.cause == null -> ErrorUi(t.message!!, null)
         t is AppException -> error(t.message!!, t, seed, settings)
         t is EngineException && t.kind == EngineException.Kind.RANDOMIZATION_FAILED ->
@@ -1555,12 +1504,12 @@ class Controller(private val app: Application) {
         else -> error(failure, t, seed, settings)
     }
 
-    /** Error report: no ROM contents, no file paths (BUILD_SPEC 6.5). It leaves the phone only if the user shares it. */
+    /** Error report: no ROM contents, no file paths (BUILD_SPEC 6.5). It leaves the device only if the user shares it. */
     private fun error(message: String, t: Throwable, seed: Long? = null, settings: String? = null): ErrorUi {
         // As desktop error logs: which of the game's files differ from a clean copy (names and checksums only).
         val diagnostics = try { loaded?.diagnostics()?.let { "\n\nROM diagnostics:\n" + Names.scrubPaths(it) } ?: "" } catch (_: Throwable) { "" }
-        return ErrorUi(message, "UPR ZX for Android (unofficial) $version\n" +
-            "Device: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" +
+        return ErrorUi(message, "${Words.APP} $version\n" +
+            "Device: ${os.device}\n" +
             "Generation: ${_state.value.rom?.generation ?: "-"}\nSeed: ${seed ?: "-"}\nSettings: ${settings ?: "-"}\n\n" +
             Names.scrubPaths(t.stackTraceToString()) + diagnostics)
     }

@@ -99,4 +99,17 @@ class NamesTest {
         assertEquals(260, Streams.head(data.inputStream(), 260).size)
         assertEquals(3, Streams.head(ByteArray(3).inputStream(), 260).size)
     }
+
+    @Test fun errorReportsHoldNoWindowsPaths() {
+        assertEquals("java.io.IOException: <path>\n\tat x.y(Z.kt:3)",
+            Names.scrubPaths("java.io.IOException: C:\\Users\\some one\\Pokemon (USA).nds (Access is denied)\n\tat x.y(Z.kt:3)"))
+        assertEquals("a <path>", Names.scrubPaths("a \\\\server\\share\\x.nds"))
+        assertEquals("see https://example.com/a", Names.scrubPaths("see https://example.com/a"))
+    }
+
+    /** 1.5.0 named the order files with Android's Uri.encode; the names must stay the same. */
+    @Test fun orderFileNames() {
+        assertEquals("Pokemon%20Platinum%20(USA%2C%20revision%201)", orderName("Pokemon Platinum (USA, revision 1)"))
+        assertEquals("%C3%A9", orderName("\u00e9"))
+    }
 }

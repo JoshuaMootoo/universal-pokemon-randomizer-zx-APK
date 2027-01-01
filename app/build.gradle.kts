@@ -51,6 +51,9 @@ android {
     sourceSets {
         // Desktop GUI visibility rules, shared with the golden harness: options desktop hides must not reach the engine.
         getByName("main").java.directories += "../tools/golden/shared"
+        // Screens and logic, also compiled by :desktop.
+        getByName("main").kotlin.directories += "../shared/src/main/java"
+        getByName("test").kotlin.directories += "../shared/src/test/java"
     }
 }
 

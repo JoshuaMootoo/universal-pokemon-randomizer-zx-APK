@@ -21,6 +21,8 @@ Unofficial Android port of Universal Pokemon Randomizer ZX (v4.6.1, `Version.VER
 ## Layout
 - `src/` — existing Java engine (left in place). `newgui/` and `src/launcher/` are the Swing desktop GUI: not compiled, but the behaviour reference. `newgui/Bundle.properties` IS needed by the engine.
 - `core/` (Phase 2) — Gradle JVM library built from `../src`. `app/` (Phase 3+) — Android app.
+- `shared/` — screens and logic used by both apps (a source folder, like a Unity/VS Shared Project; compiled into `:app` and `:desktop`). What differs is behind `Platform.kt`, plus `Words`, pickers and back handling in `AndroidUi.kt` / `DesktopUi.kt`. PC-only layout is in `PcLayout.kt` and does nothing on a phone.
+- `desktop/` — the Windows app (Compose Desktop). Keep `shared/` free of `android.*` and `java.awt` imports.
 - `docs/` — PROGRESS, ENGINE_CHANGES, PARITY, SETUP.
 
 ## Commands
@@ -43,6 +45,7 @@ Gradle (Phase 2+): `./gradlew :core:test` (unit tests, no ROMs), `./gradlew :cor
 Golden master against `:core`: `tools/golden/run-core.sh` / `run-core.ps1` (compares with `baseline.tsv`, exit 1 on any difference).
 Android (Phase 3+): `./gradlew :app:assembleDebug :app:assembleDebugAndroidTest`. API check: `python3 tools/check-android-api.py core/build/libs/core.jar <sdk>/platforms/android-26/android.jar` (must print `OK, nothing missing`).
 On-device golden test (Joshua's PC, phone on USB): `tools\device\push-testroms.ps1 "<ROM name part>"`, then `tools\device\run-device-golden.ps1 [-Profiles none,typical,max] [-Rom <name part>]`. Never use `connectedAndroidTest` for it: that uninstalls the app and deletes the pushed ROMs.
+Windows app: `./gradlew :desktop:run` starts it, `:desktop:test` tests it (page pictures in `desktop/build/screens`), `:desktop:createDistributable` makes the folder with `UPR ZX.exe` (needs no Java on the PC). With ROMs in `testroms/`: `:desktop:test --tests "*FlowTest" [-Prom=<name part>] [-Pprofiles=none,typical,max]`.
 Releases: `tools/release/README.md`. GitHub Actions (`.github/workflows/build.yml`) builds and runs the no-ROM tests on every push to `master`.
 Cloud sessions: Maven Central through the proxy gives spurious 404s; `~/.gradle/init.d/central-mirror.gradle.kts` (not in the repo) puts Google's Maven Central mirror first.
 **Preserve line endings when editing engine files**: some are CRLF, some LF. Never rewrite a whole file through a tool that normalises them.

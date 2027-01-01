@@ -36,6 +36,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
@@ -328,7 +330,7 @@ internal fun HeaderBar(title: String, end: @Composable () -> Unit) {
         }
     }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
         Ink(m.onHeader, m.slotShadow, false) {
-            Row(Modifier.fillMaxWidth().heightIn(min = if (short) 52.dp else 64.dp).padding(start = 16.dp, end = 8.dp, top = if (short) 2.dp else 6.dp,
+            Row(Modifier.fillMaxWidth().heightIn(min = if (short) 52.dp else 64.dp).padding(start = LocalSide.current, end = LocalSide.current - 8.dp, top = if (short) 2.dp else 6.dp,
                 bottom = if (m.style == MenuStyle.TOUCH) 22.dp else 9.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
                     // The app's name has a part in brackets, which goes under it.
@@ -363,14 +365,14 @@ internal fun FooterBar(content: @Composable ColumnScope.() -> Unit) {
     val m = LocalMenu.current
     val short = shortScreen()
     val inset = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-    if (m.style == MenuStyle.GAME_BOY) Box(inset.padding(start = 16.dp, end = 16.dp, top = if (short) 2.dp else 6.dp, bottom = if (short) 4.dp else 12.dp)) { Section("", content = content) }
+    if (m.style == MenuStyle.GAME_BOY) Box(inset.padding(start = LocalSide.current, end = LocalSide.current, top = if (short) 2.dp else 6.dp, bottom = if (short) 4.dp else 12.dp)) { Section("", content = content) }
     else Box(Modifier.fillMaxWidth().drawEdgeToEdge {
         drawRect(Color(m.footer))
         val line = if (m.style == MenuStyle.TOUCH) 6.dp.toPx() else 3.dp.toPx()
         drawRect(Color(if (m.style == MenuStyle.TOUCH) m.action else m.frameLight), size = Size(size.width, line))
     }.then(inset)) {
         Ink(m.onFooter, m.slotShadow, false) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = if (short) 10.dp else 16.dp, bottom = if (short) 6.dp else 12.dp), Arrangement.spacedBy(10.dp), content = content)
+            Column(Modifier.padding(start = LocalSide.current, end = LocalSide.current, top = if (short) 10.dp else 16.dp, bottom = if (short) 6.dp else 12.dp), Arrangement.spacedBy(10.dp), content = content)
         }
     }
 }
@@ -396,7 +398,7 @@ internal fun AlertDialog(onDismissRequest: () -> Unit, title: @Composable () -> 
                          text: @Composable () -> Unit, dismissButton: @Composable (() -> Unit)? = null) {
     val m = LocalMenu.current
     MaterialAlertDialog(onDismissRequest, confirmButton, Modifier.drawBehind { frame(m) }, dismissButton, title = title,
-        text = { Ink(m.text, m.textShadow, true) { text() } }, shape = RectangleShape, containerColor = Color.Transparent, tonalElevation = 0.dp)
+        text = { CompositionLocalProvider(LocalFlow provides false) { Ink(m.text, m.textShadow, true) { text() } } }, shape = RectangleShape, containerColor = Color.Transparent, tonalElevation = 0.dp)
 }
 
 // ---------------------------------------------------------------- buttons
@@ -428,7 +430,8 @@ private fun MenuButton(onClick: () -> Unit, modifier: Modifier, enabled: Boolean
     }
     val corner = if (LocalSquarer.current) 12.dp else 28.dp // 28: half the height of most buttons, so a pill
     val shadow = if (bare) LocalInkShadow.current else if (enabled) m.slotShadow else 0
-    Row(modifier.heightIn(min = 50.dp).drawBehind {
+    val pc = LocalPc.current
+    Row(modifier.heightIn(min = if (pc) 36.dp else 50.dp).drawBehind {
         val u = 1.dp.toPx()
         when (m.style) {
             MenuStyle.GAME_BOY -> when {
@@ -479,8 +482,8 @@ private fun MenuButton(onClick: () -> Unit, modifier: Modifier, enabled: Boolean
                 }
             }
         }
-    }.clickable(touches, null, enabled, role = Role.Button, onClick = onClick)
-        .padding(horizontal = if (bare && look == Look.ROW) 0.dp else 14.dp, vertical = 8.dp),
+    }.then(if (pc && enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier).clickable(touches, null, enabled, role = Role.Button, onClick = onClick)
+        .padding(horizontal = if (bare && look == Look.ROW) 0.dp else 14.dp, vertical = if (!pc) 8.dp else if (gameBoy && look == Look.ROW && !framed) 11.dp /* the frame */ else 5.dp),
         Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
         CompositionLocalProvider(LocalContentColor provides ink, LocalInkShadow provides shadow) {
             // The cursor: always there on the main button, otherwise on the row that is pressed or open.
@@ -505,15 +508,16 @@ internal fun OutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, 
 /** The one main button of the app. */
 @Composable
 internal fun ActionButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) =
-    MenuButton(onClick, modifier.heightIn(min = 58.dp), enabled, Look.ACTION, false, content)
+    MenuButton(onClick, modifier.heightIn(min = if (LocalPc.current) 44.dp else 58.dp), enabled, Look.ACTION, false, content)
 
 /** A menu row: opens a page or a list ("›"), or folds out ("▼", "▲" when open). [heading] is a small line above the text. */
 @Composable
 internal fun PickButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-                        heading: String? = null, arrow: String = "›", icon: @Composable (() -> Unit)? = null) =
-    MenuButton(onClick, modifier.heightIn(min = 56.dp), enabled, Look.ROW, arrow == "▲") {
+                        heading: String? = null, arrow: String = "›", /** Text to the left and arrow to the right of a wide button. */ fill: Boolean = !LocalFlow.current,
+                        icon: @Composable (() -> Unit)? = null) =
+    MenuButton(onClick, modifier.heightIn(min = if (LocalPc.current) 40.dp else 56.dp), enabled, Look.ROW, arrow == "▲") {
         icon?.invoke()
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f, fill)) {
             if (heading != null) Text(heading, style = MaterialTheme.typography.labelMedium.inked())
             Text(text, style = MaterialTheme.typography.titleMedium.inked())
         }
@@ -581,7 +585,7 @@ private fun markColors(enabled: Boolean): Pair<Color, Color> {
 internal fun Checkbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val (line, mark) = markColors(enabled)
     val radius = when (LocalMenu.current.style) { MenuStyle.GAME_BOY -> 0.dp; MenuStyle.ADVANCE -> 4.dp; MenuStyle.TOUCH -> 7.dp }
-    Box(if (onCheckedChange == null) modifier else modifier.size(48.dp).toggleable(checked, enabled, Role.Checkbox, onValueChange = onCheckedChange), Alignment.Center) {
+    Box(if (onCheckedChange == null) modifier else modifier.size(rowHeight()).toggleable(checked, enabled, Role.Checkbox, onValueChange = onCheckedChange), Alignment.Center) {
         Canvas(Modifier.size(24.dp)) {
             val u = 1.dp.toPx()
             drawRoundRect(line, Offset(1.5f * u, 1.5f * u), Size(21 * u, 21 * u), CornerRadius(radius.toPx()), style = Stroke(3 * u))
@@ -594,7 +598,7 @@ internal fun Checkbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, m
 internal fun RadioButton(selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val (line, mark) = markColors(enabled)
     val gameBoy = LocalMenu.current.style == MenuStyle.GAME_BOY
-    Box(if (onClick == null) modifier else modifier.size(48.dp).selectable(selected, enabled, Role.RadioButton, onClick = onClick), Alignment.Center) {
+    Box(if (onClick == null) modifier else modifier.size(rowHeight()).selectable(selected, enabled, Role.RadioButton, onClick = onClick), Alignment.Center) {
         Canvas(Modifier.size(24.dp)) {
             val u = 1.dp.toPx()
             if (gameBoy) { // the cursor points at the chosen line, a dot marks the others

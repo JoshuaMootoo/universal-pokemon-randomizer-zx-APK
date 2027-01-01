@@ -36,6 +36,18 @@ Joshua asked for a download and "what changed" page on GitHub. Ready: `CHANGELOG
 Checked with a throwaway key: 0.2.0, 0.3.0, 0.3.1 and 0.4.0 build as release APKs and start on the emulator, each installed over the previous one; a file in the app's storage survives the update.
 The signing key exists (Joshua, 2026-12-01). Joshua wants 1.0.0 as the main download. Publishing waits for an OK in words.
 
+## Windows version — status (2026-12-27)
+Joshua asked for a Windows version of the app that shares its code with Android, with smaller buttons and sections from left to right. A zip to try first, an installer later. Nothing is released until Joshua says so.
+- `shared/` holds every screen and all logic, moved from `app/` with their history. `Platform` is what they need from the system; `AndroidPlatform` and `DesktopPlatform` implement it.
+- `desktop/`: Compose Desktop window. App data in `%LOCALAPPDATA%\UPRZX`, folders in Documents\UPRZX, Windows file dialogs (FileKit), "Show in folder" instead of Share, Esc = Back, one copy at a time, a question before closing during a job.
+- `RomPatcher` lets go of memory-mapped files itself, because Windows does not delete a file that is still mapped.
+- No file in `src/` changed.
+- Checked in the cloud (Linux): core, desktop and Android unit tests; all Android builds; the packaged app opens. GitHub Actions also builds, tests and starts it on Windows.
+- Checked on Joshua's PC (2027-01-01): `FlowTest` on all 28 ROMs with none, typical and max, 112 of 112 identical to the baseline (c86554c); the packaged app opens and stays open, about 230 MB of memory.
+- Checked on the emulator (Android 16, 396e0ff): default folders, other folders, options, saved settings, patches, randomizing, sharing, turning the screen, and updating from a debug build of 1.6.0 with everything kept. It found that a picked UPRZX folder was not recognised after the move to `shared/`; fixed in 396e0ff.
+- Clicked through the Windows app on Joshua's PC (396e0ff): setting up and changing folders, the Windows dialogs, Red, Emerald, Platinum and X, options, saved settings, patches, saving, "Show in folder", preset files, Esc, window sizes, a second copy, closing during a job, LayeredFS folder. Fixed afterwards: the name box is ready to type in and Enter confirms it; "Show in folder" also after saving a LayeredFS folder.
+- NOT VERIFIED: a real 3DS game update, a full-size 3DS save, LayeredFS ZIP, batch and custom names on Windows; "Load game update" and "Play in Pokemulator" on Android after the move; Joshua's phone; the installer (`:desktop:packageMsi`).
+
 ## 1.6.0 Play in Pokemulator - status (2026-12-29)
 Joshua asked to open a randomized game straight in the emulator, Pokemulator.
 - `Controller.playGame` opens the saved file itself with `ACTION_VIEW`, sent only to Pokemulator with read access to that one file. No new permission: `<queries>` in the manifest only lets the app see whether Pokemulator is installed, which decides if the button shows.

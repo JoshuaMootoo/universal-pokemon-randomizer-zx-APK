@@ -4,6 +4,10 @@ Every version of UPR ZX for Android (unofficial), newest first. Downloads are on
 
 All versions so far use the Universal Pokemon Randomizer ZX 4.6.1 engine. Its own changes are in [changelogs](changelogs).
 
+## Unreleased
+
+- NEW: A Windows version, with the same menus, options, saved settings, patches and results as the Android app. It needs no Java. The sections of a page are next to each other in a wide window, and buttons are smaller than on a phone.
+
 ## 1.6.0 (2026-12-29)
 
 - NEW: "Play in Pokemulator", shown after saving when [Pokemulator](https://github.com/JoshuaMootoo/pokemulator) is on the phone, opens the randomized game in it straight away. Pokemulator keeps its own copy. Not for 3DS games or after a batch.
