@@ -46,7 +46,10 @@ Joshua asked for a Windows version of the app that shares its code with Android,
 - Checked on Joshua's PC (2027-01-01): `FlowTest` on all 28 ROMs with none, typical and max, 112 of 112 identical to the baseline (c86554c); the packaged app opens and stays open, about 230 MB of memory.
 - Checked on the emulator (Android 16, 396e0ff): default folders, other folders, options, saved settings, patches, randomizing, sharing, turning the screen, and updating from a debug build of 1.6.0 with everything kept. It found that a picked UPRZX folder was not recognised after the move to `shared/`; fixed in 396e0ff.
 - Clicked through the Windows app on Joshua's PC (396e0ff): setting up and changing folders, the Windows dialogs, Red, Emerald, Platinum and X, options, saved settings, patches, saving, "Show in folder", preset files, Esc, window sizes, a second copy, closing during a job, LayeredFS folder. Fixed afterwards: the name box is ready to type in and Enter confirms it; "Show in folder" also after saving a LayeredFS folder.
-- NOT VERIFIED: a real 3DS game update, a full-size 3DS save, LayeredFS ZIP, batch and custom names on Windows; "Load game update" and "Play in Pokemulator" on Android after the move; Joshua's phone; the installer (`:desktop:packageMsi`).
+- Merged in PR 7 (2027-01-01), not released.
+- Checked on Joshua's phone (Android 17, cover screen, side-by-side build of 9c5574c): folders, Emerald (identical to the baseline), Platinum, X as full game and as LayeredFS folder, an imitation game update, options, saved settings, a patch, the notification, sharing, the "Play in Pokemulator" button (not pressed).
+- Installer (`:desktop:packageMsi`) on Joshua's PC: installs per user without admin rights into `%LOCALAPPDATA%\UPR ZX` (app data is in `%LOCALAPPDATA%\UPRZX`), opens, and uninstalls cleanly. Its Start menu folder was called "Unknown"; fixed with `menuGroup`, and the fix is not tried on a PC yet. Not signed.
+- NOT VERIFIED: a real 3DS game update, a full-size 3DS save, LayeredFS ZIP, batch and custom names on Windows; the inner screen of the phone.
 
 ## 1.6.0 Play in Pokemulator - status (2026-12-29)
 Joshua asked to open a randomized game straight in the emulator, Pokemulator.

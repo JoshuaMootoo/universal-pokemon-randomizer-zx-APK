@@ -47,7 +47,7 @@ jobs:
           java-version: 21
       - name: Build and test
         shell: bash
-        run: ./gradlew.bat :core:test :desktop:test :desktop:createDistributable --console=plain
+        run: ./gradlew.bat :core:test :desktop:test :desktop:createDistributable :desktop:packageMsi --console=plain
       - name: Start the app
         shell: pwsh
         run: |
@@ -67,6 +67,11 @@ jobs:
         with:
           name: UPR-ZX-Windows
           path: desktop/build/compose/binaries/main/app
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UPR-ZX-Windows-installer
+          path: desktop/build/compose/binaries/main/msi
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
